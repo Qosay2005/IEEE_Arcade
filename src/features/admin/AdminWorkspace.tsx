@@ -1,27 +1,33 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, Settings, Users, Gamepad2, Trophy, BrainCircuit, Zap, Layers3, DoorOpen } from 'lucide-react'
+import { BarChart3, Settings, Users, Gamepad2, Trophy, ListChecks, Timer, Volume2 } from 'lucide-react'
 import { ArcadeFrame } from '../../components/layout/ArcadeFrame'
 import { DataState, EmptyState, Pagination } from '../../components/ui/DataState'
 import { dataKeys } from '../../data/queries'
-import { dashboardTotals, deleteContent, leaderboard, listContent, recentAttempts,
+import { dashboardTotals, deleteContent, listContent, recentAttempts,
   saveContent, gameName } from '../../data/services'
 import { supabase } from '../../lib/supabase'
 import type { ContentRecord, ContentTable } from '../../data/types'
-import type { GameId } from '../shared/types'
+
 import { GameManager } from './GameManager'
 import { PlayerManager } from './PlayerManager'
 import { WebsiteEditor } from './WebsiteEditor'
 import { ChoicesEditor } from './ChoicesEditor'
+import { QuizEditor } from './QuizEditor'
+import { LeaderboardManager } from './LeaderboardManager'
+import { AudioManager } from './AudioManager'
+import { ContentManager } from './ContentManager'
+import { isBuiltin, templateContentTable, templateOf } from '../../games/registry'
+import { useGames } from '../../data/queries'
 import { checkContent, contentFields, contentRoutes, initialContent } from './contentFields'
 
 const nav = [
   { path: '', label: 'نظرة عامة', icon: BarChart3 }, { path: '/players', label: 'اللاعبون', icon: Users },
-  { path: '/games', label: 'الألعاب', icon: Gamepad2 }, { path: '/brain-rush', label: 'أسئلة الدماغ', icon: BrainCircuit },
-  { path: '/reaction', label: 'تحديات الاستجابة', icon: Zap }, { path: '/memory', label: 'محتوى الذاكرة', icon: Layers3 },
-  { path: '/escape-room', label: 'ألغاز الغرفة', icon: DoorOpen }, { path: '/leaderboard', label: 'الترتيب', icon: Trophy },
+  { path: '/games', label: 'الألعاب', icon: Gamepad2 }, { path: '/content', label: 'الأسئلة والتحديات', icon: ListChecks },
+  { path: '/timers', label: 'الوقت والنقاط', icon: Timer }, { path: '/leaderboard', label: 'الترتيب', icon: Trophy },
   { path: '/website', label: 'محتوى الموقع', icon: Settings }, { path: '/settings', label: 'الإعدادات العامة', icon: Settings },
+  { path: '/audio', label: 'الموسيقى والمؤثرات', icon: Volume2 },
 ]
 function useRefresh() {
   const qc = useQueryClient()
@@ -44,17 +50,18 @@ function Overview() {
     </DataState></section></>
 }
 
-function ContentEditor({ table }: { table: ContentTable }) {
+function ContentEditor({ table, gameId }: { table: ContentTable; gameId?: string }) {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
   const [difficulty, setDifficulty] = useState('')
+  const [category, setCategory] = useState('')
   const [preview, setPreview] = useState(false)
   const [edit, setEdit] = useState<Partial<ContentRecord> | null>(null)
   const [jsonText, setJsonText] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const refresh = useRefresh()
-  const q = useQuery({ queryKey: [...dataKeys.all, 'content', table, page, search, difficulty], queryFn: () => listContent(table, page, 20, search, difficulty) })
-  const save = useMutation({ mutationFn: (r: Omit<ContentRecord, 'id'> & { id?: string }) => saveContent(table, r),
+  const q = useQuery({ queryKey: [...dataKeys.all, 'content', table, gameId, page, search, difficulty, category], queryFn: () => listContent(table, page, 20, search, difficulty, gameId, category) })
+  const save = useMutation({ mutationFn: (r: Omit<ContentRecord, 'id'> & { id?: string }) => saveContent(table, r, gameId),
     onSuccess: async () => { await refresh(); setEdit(null); setMessage('تم حفظ التغييرات.') },
     onError: () => setMessage('تعذّر حفظ التغييرات.') })
   const remove = useMutation({ mutationFn: (id: string) => deleteContent(table, id),
@@ -80,6 +87,8 @@ function ContentEditor({ table }: { table: ContentTable }) {
     {table === 'brain_rush_questions' && <label className="data-field">الصعوبة<select value={difficulty}
       onChange={e => { setDifficulty(e.target.value); setPage(0) }}><option value="">الكل</option>
       {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}</select></label>}
+    {table === 'brain_rush_questions' && <label className="data-field">الفئة<input value={category}
+      onChange={e => { setCategory(e.target.value); setPage(0) }} /></label>}
     <DataState loading={q.isPending} error={q.isError} retry={() => void q.refetch()}>
       {!q.data?.length ? <EmptyState>لا يوجد محتوى مسجّل.</EmptyState> : <div className="table-scroll"><table className="data-table">
         <thead><tr><th>العنوان</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>{q.data.map(r => <tr key={r.id}>
@@ -133,36 +142,33 @@ function OptionPreview({ value }: { value: string }) {
   return <ul>{readOptions(value).map((option, i) => <li key={i}>{option}</li>)}</ul>
 }
 
-function Rankings() {
-  const [game, setGame] = useState<GameId | ''>('')
-  const [page, setPage] = useState(0)
-  const q = useQuery({ queryKey: [...dataKeys.all, 'leaderboard', game || null, page], queryFn: () => leaderboard(game || null, page, 20) })
-  return <><h2>الترتيب غير الموثّق</h2><label className="data-field">اللعبة<select value={game} onChange={e => { setGame(e.target.value as GameId | ''); setPage(0) }}>
-    <option value="">الترتيب العام</option>{nav.filter(n => n.path in contentRoutes).map(n => <option key={n.path} value={n.path.slice(1)}>{n.label}</option>)}</select></label>
-    <DataState loading={q.isPending} error={q.isError} retry={() => void q.refetch()}>
-      {!q.data?.length ? <EmptyState>لا توجد نتائج.</EmptyState> : <div className="table-scroll"><table className="data-table"><thead><tr><th>الترتيب</th><th>اللاعب</th><th>النقاط</th></tr></thead>
-        <tbody>{q.data.map(r => <tr key={r.player_id}><td>{r.rank}</td><td>{r.display_name}</td><td>{r.score}</td></tr>)}</tbody></table></div>}
-      <Pagination page={page} onPage={setPage} hasNext={(q.data?.length ?? 0) === 20} />
-    </DataState>
-  </>
-}
 export function AdminWorkspace() {
   const { pathname } = useLocation()
+  const games = useGames()
   const path = pathname.replace(/^\/admin/, '').replace(/\/$/, '')
   if (path === '/login') return <Navigate to="/admin" replace />
   const table = contentRoutes[path.slice(1)]
+  const contentId = /^\/games\/([^/]+)\/content$/.exec(path)?.[1]
+  const contentGame = games.data?.find(g => g.id === contentId)
   return <ArcadeFrame>
     <p className="data-note">مساحة تطوير غير مقيّدة بالصلاحيات. ليست لوحة إدارة للإنتاج.</p>
     {!supabase ? <EmptyState>اتصال قاعدة البيانات غير مُعدّ.</EmptyState> :
       <div className="admin-layout"><aside className="admin-nav"><h2>إدارة المنصة</h2>
         {nav.map(n => <Link key={n.path} to={'/admin' + n.path} className={path === n.path ? 'active' : ''}><n.icon size={18} />{n.label}</Link>)}</aside>
         <section className="data-panel admin-content">
-          {path === '' ? <Overview /> : path === '/players' ? <PlayerManager /> : (path === '/games' || path.startsWith('/games/')) ? <GameManager key={path} id={path.split('/')[2]} /> :
-            path === '/leaderboard' ? <Rankings /> : path === '/settings' ? <WebsiteEditor general /> : path === '/website' ? <WebsiteEditor /> :
+          {path === '' ? <Overview /> : path === '/players' ? <PlayerManager /> :
+            contentId ? games.isLoading ? <p role="status">جارٍ التحميل...</p> : contentGame && ['quiz','true-false'].includes(templateOf(contentGame))
+              ? <QuizEditor key={contentId} gameId={contentId} binary={templateOf(contentGame) === 'true-false'} /> :
+                contentGame && isBuiltin(templateOf(contentGame)) && templateContentTable(templateOf(contentGame))
+                  ? <ContentEditor key={contentId} table={templateContentTable(templateOf(contentGame))!} gameId={contentId} /> : <EmptyState>القالب غير متاح.</EmptyState> :
+            (path === '/games' || path.startsWith('/games/')) ? <GameManager key={path} id={path.split('/')[2]} /> :
+            path === '/content' ? <ContentManager /> : path === '/timers' ? <ContentManager timers /> :
+            path === '/leaderboard' ? <LeaderboardManager /> : path === '/audio' ? <AudioManager /> : path === '/settings' ? <WebsiteEditor general /> : path === '/website' ? <WebsiteEditor /> :
               table ? <ContentEditor key={table} table={table} /> : <Navigate to="/admin" replace />}
         </section></div>}
   </ArcadeFrame>
 }
+
 
 
 

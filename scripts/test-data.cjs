@@ -24,6 +24,35 @@ const awards = load('src/data/achievements.ts')
 const website = load('src/data/website.ts')
 const configuration = load('src/data/gameConfiguration.ts')
 const editor = load('src/features/admin/contentFields.ts')
+const registry = load('src/games/registry.ts')
+const audio = load('src/audio/types.ts')
+
+test('game lifecycle only lists published implemented games', () => {
+  const game = { id: 'new-quiz', is_active: true, configuration: { templateId: 'quiz', lifecycle: 'published' } }
+  assert.equal(registry.isPublicGame(game), true)
+  assert.equal(registry.isPublicGame({ ...game, configuration: { templateId: 'custom', lifecycle: 'draft' } }), false)
+  assert.equal(registry.isPublicGame({ ...game, configuration: { ...game.configuration, lifecycle: 'archived' } }), false)
+  assert.equal(registry.validSlug('new'), false)
+  assert.equal(registry.validSlug('my-quiz'), true)
+  assert.equal(registry.quizRules({ rounds: -1 }).rounds, 5)
+  assert.equal(registry.templateContentTable('memory'), 'memory_content')
+  assert.equal(registry.templateContentTable('custom'), null)
+})
+test('quiz questions use defaults and reject incomplete choices', () => {
+  const row = { title: 'سؤال', is_active: true, data: { options: ['أ','ب','ج','د'], correctIndex: 1 } }
+  const rules = registry.quizRules({ seconds: 12, points: 25 })
+  assert.equal(registry.quizQuestion(row, false, rules).seconds, 12)
+  assert.equal(registry.quizQuestion(row, false, rules).points, 25)
+  assert.equal(registry.quizQuestion({ ...row, data: { ...row.data, options: ['أ','أ','ج','د'] } }, false, rules), null)
+  assert.equal(registry.quizQuestion({ ...row, data: { correctIndex: 1 } }, true, rules).options.length, 2)
+})
+test('audio profiles bound volumes and transition durations', () => {
+  const p = audio.audioProfile({ musicVolume: 5, effectsVolume: -1, fadeInMs: 20000, musicEnabled: true })
+  assert.equal(p.musicVolume, 1)
+  assert.equal(p.effectsVolume, 0)
+  assert.equal(p.fadeInMs, 10000)
+  assert.equal(p.musicEnabled, true)
+})
 
 test('website defaults preserve saved settings and normalize names', () => {
   assert.equal(website.defaultSettings.eventName, 'NEXTGEN ENGINEERS')

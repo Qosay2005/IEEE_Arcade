@@ -4,6 +4,7 @@ import { useGameSession } from '../shared/useGameSession'
 import { useDeadline } from '../shared/useDeadline'
 import { useGameSetup } from '../shared/useGameSetup'
 import { GameSetupNotice } from '../shared/GameSetupNotice'
+import { arcadeAudio } from '../../audio/player'
 import { gameConfiguration } from '../../data/gameConfiguration'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
 import { colorNames, shapeNames, makeChallenge, reactionScore, catalogChallenges } from './data'
@@ -35,7 +36,7 @@ function ReactionRound({ challenge, index, score, onSuccess, onFail, onNext }: {
   useEffect(() => () => window.clearTimeout(delay.current), [])
   useEffect(() => {
     if (!challenge.timing) return
-    const timer = window.setTimeout(() => setReady(true), 900 + Math.random() * 1400)
+    const timer = window.setTimeout(() => { setReady(true); arcadeAudio.effect('signal') }, 900 + Math.random() * 1400)
     return () => clearTimeout(timer)
   }, [challenge])
   useLayoutEffect(() => { if (ready) started.current = performance.now() }, [ready])
@@ -48,6 +49,7 @@ function ReactionRound({ challenge, index, score, onSuccess, onFail, onNext }: {
     const success = !timeout && ready && id === challenge.target
     const ms = Math.max(0, Math.round(performance.now() - started.current))
     setFeedback({ success, ms, timeout })
+    arcadeAudio.effect(success ? 'correct' : 'wrong')
     if (success) onSuccess(ms)
     else onFail()
     delay.current = window.setTimeout(onNext, 800)
@@ -76,14 +78,15 @@ export function ReactionGame() {
   const times = useRef<number[]>([])
   const failed = useRef(0)
   const [, refresh] = useState(0)
-  function start() {
-    times.current = []; failed.current = 0; setIndex(0)
-    const remote = catalog.data ? catalogChallenges(catalog.data) : null
-    setRules(setup.config)
-    setLevelPoints(remote?.levelPoints)
-    const selected = remote?.challenges ?? Array.from({ length: 30 }, (_, i) => makeChallenge(Math.floor(i / 3) + 1, i % 3))
-    setChallenges(selected.map(c => ({ ...c, windowMs: Math.max(250, Math.round(c.windowMs * setup.config.timeScale)) })))
-    session.start()
+  async function start() {
+    await session.start(() => {
+      times.current = []; failed.current = 0; setIndex(0)
+      const remote = catalog.data ? catalogChallenges(catalog.data) : null
+      setRules(setup.config)
+      setLevelPoints(remote?.levelPoints)
+      const selected = remote?.challenges ?? Array.from({ length: 30 }, (_, i) => makeChallenge(Math.floor(i / 3) + 1, i % 3))
+      setChallenges(selected.map(c => ({ ...c, windowMs: Math.max(250, Math.round(c.windowMs * setup.config.timeScale)) })))
+    })
   }
   function finish() {
     const completed = Math.floor(times.current.length / 3)
@@ -100,12 +103,13 @@ export function ReactionGame() {
   }
   const stats = session.result?.stats
   return <GameLayout tone="orange"><GameHeader title={setup.record?.name_ar || 'لا تكبس الغلط!'} />
-    {session.phase === 'intro' && <GameInstructions description="اختبر سرعة استجابتك عبر عشرة مستويات من التعليمات المتغيرة."
+    {session.phase === 'intro' && <GameInstructions description={setup.description || 'اختبر سرعة استجابتك عبر عشرة مستويات من التعليمات المتغيرة.'}
       rules={['أكمل ثلاث جولات في كل مستوى لتنتقل إلى التالي.', 'أي اختيار خاطئ أو انتهاء للوقت ينهي التحدي.', 'تُضاف نقاط المستوى عند إكماله ومكافأة عند إنهاء جميع المستويات.']}
-      onStart={start} disabled={catalog.isLoading || setup.loading || setup.unavailable}>
+      onStart={start} startState={session.startState} disabled={catalog.isLoading || setup.loading || setup.unavailable ||
+        (setup.customInstance && (!catalog.data || !catalogChallenges(catalog.data)))}>
       <GameSetupNotice unavailable={setup.unavailable} fallback={setup.error} />
       {setup.config.instructions && <p>{setup.config.instructions}</p>}
-      <CatalogNotice fallback={Boolean(catalog.isError || (catalog.data && !catalogChallenges(catalog.data)))} />
+      <CatalogNotice required={setup.customInstance} fallback={Boolean(catalog.isError || (catalog.data && !catalogChallenges(catalog.data)))} />
       <div className="example-box"><strong>مثال على التحدي</strong><p>اضغط على الزر الأخضر وتجنب الأحمر.</p>
         <div className="example-colors"><span className="color-green">أخضر</span><span className="color-red">أحمر</span></div></div>
     </GameInstructions>}
@@ -121,6 +125,7 @@ export function ReactionGame() {
       onReplay={session.replay} />}
   </GameLayout>
 }
+
 
 
 

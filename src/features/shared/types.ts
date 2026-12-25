@@ -1,4 +1,5 @@
-export type GameId = 'brain-rush' | 'reaction' | 'memory' | 'escape-room'
+export type BuiltinGameId = 'brain-rush' | 'reaction' | 'memory' | 'escape-room'
+export type GameId = string
 export type GamePhase = 'intro' | 'playing' | 'results'
 export interface GameResult<T extends object> {
   playerName: string | null

@@ -1,12 +1,14 @@
-# Development workspace
+# Admin workspace
 
-Run `npm run dev` and open `/admin`. The workspace is available in development builds only. Production builds do not include its routes.
+Run `npm run dev` and open `/admin`. The workspace is development-only. Production admin routes are excluded.
 
-- Overview shows database totals and recent activity.
-- Players supports search, editing names, paginated history and duplicate review. Deletion requires confirmation and fails if related records remain. Resolve duplicates by reviewing and renaming individual records.
-- Games links to each game's metadata, visibility, instructions and time/scoring controls.
-- The four content pages support editing, duplication, ordering, activation and confirmed deletion. Brain Rush supports four options and an explanation. Reaction has a button editor.
-- Website content includes a preview. General settings control registration, maintenance, profile and leaderboard visibility, and Booth Mode.
+- Overview displays database totals and recent activity.
+- Players supports search, profile and history, name editing and individual or bulk deletion. Deletion is confirmed and refuses records with related history. Bulk deletion reports successful and failed items separately.
+- Games supports creating drafts, editing metadata, previewing cards, publishing, enabling, hiding and archiving.
+- Questions and timers link to the appropriate game editor.
+- Leaderboards supports global, per-game and selected-player resets. A reset records a cutoff and preserves profiles and attempts.
+- Music and sound effects manages the library and scope assignments.
+- Website content and general settings persist through the settings service.
 
-Saving uses the configured Supabase client. Errors are displayed in the workspace. Live writes require a database with the existing application schema.
+Database changes require the migrations described in DATABASE_SCHEMA.md. No live writes were performed during this upgrade.
 

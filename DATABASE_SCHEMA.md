@@ -1,10 +1,14 @@
 # Application data model
 
-The first migration creates players, games, game_sessions, game_attempts, achievements, player_achievements, settings, brain_rush_questions, reaction_challenges, memory_content and escape_room_content. The second seeds the catalog. Aggregate functions supply paginated rankings and player and dashboard summaries.
+Existing tables include players, games, game_sessions, game_attempts, achievements, player_achievements, settings and four game content tables. Game metadata, lifecycle and rules live in games.configuration. Each content table is scoped by game_id after the lifecycle migration.
 
-Additional migrations extend the existing arcade settings record with website fields, create a duplicate-name review view and add a normalized player-name unique index. The unique index migration stops if duplicates exist. Review `player_name_duplicates`, rename records after reviewing their history, then retry the migration. No records are merged or deleted by these migrations.
+New migrations:
+- 20261227000100_game_lifecycle.sql adds game references and indexes to existing content tables. Existing rows retain their original game IDs.
+- 20261227000200_leaderboard_resets.sql adds reset cutoffs and ranking and summary functions. A reset excludes previous attempts from rankings without deleting attempts or players. The best eligible score per game contributes to global rank.
+- 20261227000300_audio_library.sql adds audio asset references and scoped audio profiles.
 
-Game configuration lives in `games.configuration`. Game-specific content lives in each game's content table as structured JSON. Settings live in the `settings` row with key `arcade`.
+Earlier migrations include the website settings extension and normalized player-name uniqueness. Review player_name_duplicates before the unique index migration. It stops on duplicates without changing records.
 
-The migrations have not been applied by this work. Apply them in a development database before relying on new database behavior.
+Apply migrations in order to a suitable development database before using the new features. No migration was deployed by this work. Rankings and timestamps remain client-submitted and unverified.
+
 

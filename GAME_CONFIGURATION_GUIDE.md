@@ -1,11 +1,12 @@
 # Game configuration
 
-Settings are loaded through TanStack Query and captured when a game starts. Running games retain their captured values. If loading fails or a catalog is incomplete, games use local defaults and display a notice.
+New runs capture their selected content and rules. Historical attempts are not recalculated.
 
-- Brain Rush uses category, difficulty, options, correct index, points, seconds and optional explanation from questions. Game settings scale time, points and penalties.
-- Reaction uses challenge choices, target, type, instruction, seconds and level. Time scale, completion bonus and fast-response bonuses are configurable. A completed level awards the rounded mean of its three challenge point values.
-- Memory uses level pairs, cards, allowed mistakes, preview duration, time and points. Game settings scale preview time, level time and points.
-- Escape Room uses ordered descriptions, hints, clues, points, optional numeric answers and clock pattern. Room settings control total time, hints, escape bonus and hint penalty. The existing five interaction mechanics and their order remain fixed.
+- Brain Rush uses categorized questions, difficulty, points, seconds and answer options. Game settings scale time, points and wrong-answer penalties.
+- Reaction uses three challenges per level, target choices and response windows. Level rewards use the rounded mean of selected challenge point values. Time scale and completion and speed bonuses are configurable.
+- Memory uses three level records with paired cards, mistakes, preview time, duration and points. Game settings scale preview, time and points.
+- Escape Room uses five ordered interactions with configurable descriptions, hints, clues, numeric answers and points. Total time, hint count, hint penalty and escape bonus are configurable. Interaction mechanics and order remain fixed.
+- Quiz and true/false use a configurable number of questions, default time and points, and a wrong-answer penalty. Individual question time and points can override defaults.
 
-Content records must form a complete playable catalog. Brain Rush needs all five difficulties per category, Reaction needs three challenges per level, Memory needs three consistent levels, and Escape Room needs five ordered records. Historical attempts are not recalculated.
+Publishing new games requires sufficient valid content. Invalid or unavailable custom catalogs cannot start. The original games retain their documented local fallback.
 

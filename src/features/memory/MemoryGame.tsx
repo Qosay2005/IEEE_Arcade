@@ -4,6 +4,7 @@ import { useGameSession } from '../shared/useGameSession'
 import { useDeadline } from '../shared/useDeadline'
 import { useGameSetup } from '../shared/useGameSetup'
 import { GameSetupNotice } from '../shared/GameSetupNotice'
+import { arcadeAudio } from '../../audio/player'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
 import type { MemoryLevelConfig } from './data'
 import { makeCards, memoryScore, memorySettings, catalogMemory } from './data'
@@ -29,6 +30,7 @@ function MemoryLevel({ level, levels, onEnd }: { level: number; levels: readonly
   function end(won: boolean) {
     if (ended.current) return
     ended.current = true
+    if (won) arcadeAudio.effect('roundComplete')
     clearTimeout(delay.current)
     onEnd({ won, matched: matchedRef.current.length / 2, mistakes: mistakesRef.current })
   }
@@ -39,12 +41,14 @@ function MemoryLevel({ level, levels, onEnd }: { level: number; levels: readonly
     if (preview || locked.current || ended.current || matchedRef.current.includes(index) || openRef.current.includes(index)) return
     if (clock.getRemaining() <= 0) { end(false); return }
     const next = [...openRef.current, index]
+    arcadeAudio.effect('flip')
     openRef.current = next
     setOpen(next)
     if (next.length !== 2) return
     locked.current = true
     const [a, b] = next
     if (cards[a] === cards[b]) {
+      arcadeAudio.effect('match')
       const found = [...matchedRef.current, a, b]
       matchedRef.current = found
       setMatched(found)
@@ -52,6 +56,7 @@ function MemoryLevel({ level, levels, onEnd }: { level: number; levels: readonly
       locked.current = false
       if (found.length === cards.length) end(true)
     } else {
+      arcadeAudio.effect('mismatch')
       mistakesRef.current++
       setMistakes(mistakesRef.current)
       delay.current = window.setTimeout(() => {
@@ -88,13 +93,14 @@ export function MemoryGame() {
   const [levels, setLevels] = useState<readonly MemoryLevelConfig[]>(memorySettings.levels)
   const [level, setLevel] = useState(0)
   const totals = useRef({ matched: 0, mistakes: 0 })
-  function start() {
-    totals.current = { matched: 0, mistakes: 0 }; setLevel(0)
-    const levels = (catalog.data && catalogMemory(catalog.data)) || memorySettings.levels
-    setLevels(levels.map(level => ({ ...level, seconds: Math.max(1, Math.round(level.seconds * setup.config.timeScale)),
-      previewMs: Math.max(250, Math.round((('previewMs' in level ? level.previewMs : undefined) ?? memorySettings.previewMs) * setup.config.previewScale)),
-      points: Math.round(level.points * setup.config.pointsScale) })))
-    session.start()
+  async function start() {
+    await session.start(() => {
+      totals.current = { matched: 0, mistakes: 0 }; setLevel(0)
+      const levels = (catalog.data && catalogMemory(catalog.data)) || memorySettings.levels
+      setLevels(levels.map(level => ({ ...level, seconds: Math.max(1, Math.round(level.seconds * setup.config.timeScale)),
+        previewMs: Math.max(250, Math.round((('previewMs' in level ? level.previewMs : undefined) ?? memorySettings.previewMs) * setup.config.previewScale)),
+        points: Math.round(level.points * setup.config.pointsScale) })))
+    })
   }
   function onEnd(outcome: LevelOutcome) {
     totals.current.matched += outcome.matched
@@ -106,12 +112,13 @@ export function MemoryGame() {
   }
   const stats = session.result?.stats
   return <GameLayout tone="violet"><GameHeader title={setup.record?.name_ar || 'اختبر ذاكرتك'} />
-    {session.phase === 'intro' && <GameInstructions description="احفظ الأرقام ثم اقلب البطاقات للعثور على كل زوج متطابق."
+    {session.phase === 'intro' && <GameInstructions description={setup.description || 'احفظ الأرقام ثم اقلب البطاقات للعثور على كل زوج متطابق.'}
       rules={['ستظهر البطاقات لوقت قصير قبل إخفائها.', 'اقلب بطاقتين في كل محاولة، وطابق الأرقام قبل انتهاء الوقت.', 'تزداد صعوبة المستويات مع التقدم.']}
-      onStart={start} disabled={catalog.isLoading || setup.loading || setup.unavailable}>
+      onStart={start} startState={session.startState} disabled={catalog.isLoading || setup.loading || setup.unavailable ||
+        (setup.customInstance && (!catalog.data || !catalogMemory(catalog.data)))}>
       <GameSetupNotice unavailable={setup.unavailable} fallback={setup.error} />
       {setup.config.instructions && <p>{setup.config.instructions}</p>}
-      <CatalogNotice fallback={Boolean(catalog.isError || (catalog.data && !catalogMemory(catalog.data)))} />
+      <CatalogNotice required={setup.customInstance} fallback={Boolean(catalog.isError || (catalog.data && !catalogMemory(catalog.data)))} />
     </GameInstructions>}
     {session.phase === 'playing' && <MemoryLevel key={level} level={level} levels={levels} onEnd={onEnd} />}
     {session.phase === 'results' && session.result && stats && <GameResults saveStatus={session.saveStatus} onRetrySave={session.retrySave} score={session.result.score}
@@ -121,6 +128,7 @@ export function MemoryGame() {
       onReplay={session.replay} />}
   </GameLayout>
 }
+
 
 
 

@@ -4,7 +4,7 @@ import { ArrowRight, Trophy } from 'lucide-react'
 import { ArcadeFrame } from '../components/layout/ArcadeFrame'
 import { DataState, EmptyState, Pagination } from '../components/ui/DataState'
 import { games } from '../config/games'
-import { useLeaderboard } from '../data/queries'
+import { useGames, useLeaderboard } from '../data/queries'
 import { supabase } from '../lib/supabase'
 import type { GameId } from '../features/shared/types'
 import { getDatabasePlayer } from '../data/pending'
@@ -14,11 +14,14 @@ import { useSettings } from '../data/queries'
 export function LeaderboardPage() {
   const { gameId } = useParams()
   const [page, setPage] = useState(0)
-  const valid = !gameId || games.some(g => g.slug === gameId)
+  const catalog = useGames()
+  const choices = catalog.data?.map(g => ({ slug: g.id, arabicTitle: g.name_ar })) ?? games
+  const valid = !gameId || choices.some(g => g.slug === gameId)
   const game = valid && gameId ? gameId as GameId : null
   const query = useLeaderboard(game, page)
   const settings = useSettings()
   if (settings.data?.leaderboardVisible === false) return <ArcadeFrame><EmptyState>لوحة المتصدرين غير متاحة حاليًا.</EmptyState><Link to="/hub" className="outline-button">العودة إلى المركز</Link></ArcadeFrame>
+  if (catalog.isLoading) return <ArcadeFrame><p role="status">جارٍ تحميل الألعاب...</p></ArcadeFrame>
   if (!valid) return <Navigate to="/leaderboard" replace />
   const player = getDatabasePlayer()
   return <ArcadeFrame>
@@ -27,7 +30,7 @@ export function LeaderboardPage() {
     <p className="data-note">الترتيب مبني على نتائج يرسلها اللاعبون ولم تُوثّق بصورة مستقلة.</p>
     <nav className="data-tabs" aria-label="اختيار الترتيب">
       <Link className={!game ? 'active' : ''} to="/leaderboard" onClick={() => setPage(0)}>الترتيب العام</Link>
-      {games.map(g => <Link key={g.slug} className={game === g.slug ? 'active' : ''} to={'/leaderboard/' + g.slug} onClick={() => setPage(0)}>{g.arabicTitle}</Link>)}
+      {choices.map(g => <Link key={g.slug} className={game === g.slug ? 'active' : ''} to={'/leaderboard/' + g.slug} onClick={() => setPage(0)}>{g.arabicTitle}</Link>)}
     </nav>
     <section className="data-panel">
       {!supabase ? <EmptyState>اتصال قاعدة البيانات غير مُعدّ بعد.</EmptyState> :

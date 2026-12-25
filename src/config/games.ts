@@ -1,5 +1,6 @@
-import { BrainCircuit, MousePointerClick, Layers3, DoorOpen } from 'lucide-react'
+import { BrainCircuit, MousePointerClick, Layers3, DoorOpen, Gamepad2, BookOpen, Timer, Puzzle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import type { GameRecord } from '../data/types'
 
 export interface GameInfo {
   slug: string
@@ -8,6 +9,17 @@ export interface GameInfo {
   description: string
   icon: LucideIcon
   tone: 'blue' | 'orange' | 'violet' | 'teal'
+  cover?: string
+}
+export const gameIcons: Record<string, LucideIcon> = { brain: BrainCircuit, reaction: MousePointerClick, memory: Layers3,
+  escape: DoorOpen, game: Gamepad2, quiz: BookOpen, timer: Timer, puzzle: Puzzle }
+export function gameCardInfo(record: GameRecord): GameInfo {
+  const original = games.find(g => g.slug === record.id)
+  const icon = typeof record.configuration.icon === 'string' ? gameIcons[record.configuration.icon] : undefined
+  const cover = typeof record.configuration.coverUrl === 'string' && /^https?:\/\//i.test(record.configuration.coverUrl)
+    ? record.configuration.coverUrl : undefined
+  return { slug: record.id, title: record.name_en, arabicTitle: record.name_ar, description: record.description,
+    icon: icon ?? original?.icon ?? Gamepad2, tone: original?.tone ?? 'blue', cover }
 }
 
 export const games: GameInfo[] = [

@@ -4,6 +4,7 @@ import { useGameSession } from '../shared/useGameSession'
 import { useDeadline } from '../shared/useDeadline'
 import { useGameSetup } from '../shared/useGameSetup'
 import { GameSetupNotice } from '../shared/GameSetupNotice'
+import { arcadeAudio } from '../../audio/player'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
 import { categories, makeQuestions, catalogQuestions, questionRound } from './data'
 import type { Category, Question } from './data'
@@ -26,6 +27,7 @@ function QuestionRound({ question, index, score, onAnswer, onNext }: {
     locked.current = true
     const answer: Answer = choice === null || clock.getRemaining() <= 0 ? 'timeout' : choice === question.correct ? 'correct' : 'wrong'
     setFeedback(answer)
+    arcadeAudio.effect(answer === 'correct' ? 'correct' : answer === 'timeout' ? 'countdown' : 'wrong')
     onAnswer(answer)
     delay.current = window.setTimeout(onNext, 950)
   }
@@ -61,17 +63,19 @@ export function BrainRush() {
     .filter(item => [1, 2, 3, 4, 5].every(level => catalog.data!.some(row => row.data.category === item && Number(row.data.difficulty) === level)))
   const availableCategories = remoteCategories.length ? remoteCategories : categories
 
-  function start() {
+  async function start() {
     if (!category) return
-    answers.current = []
-    const selected = (catalog.data && catalogQuestions(catalog.data, category)) || makeQuestions(category)
-    const config = setup.config
-    setScore(0); setIndex(0); setQuestions(selected.map((question, i) => {
-      const round = questionRound(question, i)
-      const points = Math.round(round.points * config.pointsScale)
-      return { ...question, round: { ...round, points, penalty: Math.round(points * config.penaltyScale),
-        seconds: Math.max(1, Math.round(round.seconds * config.timeScale)) } }
-    })); session.start()
+    await session.start(() => {
+      answers.current = []
+      const selected = (catalog.data && catalogQuestions(catalog.data, category)) || makeQuestions(category)
+      const config = setup.config
+      setScore(0); setIndex(0); setQuestions(selected.map((question, i) => {
+        const round = questionRound(question, i)
+        const points = Math.round(round.points * config.pointsScale)
+        return { ...question, round: { ...round, points, penalty: Math.round(points * config.penaltyScale),
+          seconds: Math.max(1, Math.round(round.seconds * config.timeScale)) } }
+      }))
+    })
   }
   function record(answer: Answer) {
     if (answers.current.length !== index) return
@@ -93,12 +97,13 @@ export function BrainRush() {
   }
   const stats = session.result?.stats
   return <GameLayout><GameHeader title={setup.record?.name_ar || 'تحدي سرعة الدماغ'} />
-    {session.phase === 'intro' && <GameInstructions description="خمسة أسئلة متدرجة تختبر سرعة تفكيرك. اختر مجال التحدي أولًا."
+    {session.phase === 'intro' && <GameInstructions description={setup.description || 'خمسة أسئلة متدرجة تختبر سرعة تفكيرك. اختر مجال التحدي أولًا.'}
       rules={['لكل سؤال أربعة خيارات وإجابة واحدة لا يمكن تغييرها.', 'تزداد النقاط والصعوبة ويقل الوقت مع كل سؤال.', 'الإجابة الصحيحة تضيف النقاط، والخاطئة أو انتهاء الوقت تخصمها. الحد الأعلى ١٠٠ نقطة.']}
-      onStart={start} disabled={!category || catalog.isLoading || setup.loading || setup.unavailable}>
+      onStart={start} startState={session.startState} disabled={!category || catalog.isLoading || setup.loading || setup.unavailable ||
+        (setup.customInstance && (!catalog.data || !category || !catalogQuestions(catalog.data, category)))}>
       <GameSetupNotice unavailable={setup.unavailable} fallback={setup.error} />
       {setup.config.instructions && <p>{setup.config.instructions}</p>}
-      <CatalogNotice fallback={Boolean(catalog.isError || (catalog.data && category && !catalogQuestions(catalog.data, category)))} />
+      <CatalogNotice required={setup.customInstance} fallback={Boolean(catalog.isError || (catalog.data && category && !catalogQuestions(catalog.data, category)))} />
       <fieldset className="category-picker"><legend>اختر فئة واحدة</legend>
         {availableCategories.map(item => <label key={item} className={category === item ? 'selected' : ''}>
           <input type="radio" name="category" value={item} checked={category === item} onChange={() => setCategory(item)} />{item}</label>)}
@@ -112,6 +117,7 @@ export function BrainRush() {
       onReplay={() => { setCategory(null); session.replay() }} />}
   </GameLayout>
 }
+
 
 
 

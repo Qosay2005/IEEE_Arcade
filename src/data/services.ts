@@ -12,7 +12,7 @@ function check(error: { code?: string } | null) {
 }
 export async function createPlayer(name: string): Promise<Player> {
   const { data, error } = await client().from('players').insert({ display_name: normalizePlayerName(name) }).select().single()
-  if (error?.code === '23505') throw new Error('هذا الاسم مسجّل بالفعل. يرجى اختيار اسم آخر.')
+  if (error?.code === '23505') throw new Error('هذا الاسم مسجّل بالفعل أو محفوظ لسجل مؤرشف. يرجى اختيار اسم آخر.')
   check(error)
   return data as Player
 }
@@ -20,8 +20,9 @@ export async function getPlayer(id: string): Promise<Player | null> {
   const { data, error } = await client().from('players').select('*').eq('id', id).maybeSingle()
   check(error); return data as Player | null
 }
-export async function listPlayers(search: string, page: number, size: number): Promise<Player[]> {
+export async function listPlayers(search: string, page: number, size: number, archived = false): Promise<Player[]> {
   let query = client().from('players').select('*').order('created_at', { ascending: false }).range(page * size, (page + 1) * size - 1)
+  query = archived ? query.not('archived_at', 'is', null) : query.is('archived_at', null)
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search.trim())) query = query.eq('id', search.trim())
   else if (search.trim()) query = query.ilike('display_name', '%' + search.trim().replace(/[%_]/g, '') + '%')
   const { data, error } = await query
@@ -34,6 +35,11 @@ export async function listGames(): Promise<GameRecord[]> {
 export async function updateGame(game: GameRecord) {
   const { error } = await client().from('games').update({ name_ar: game.name_ar, description: game.description,
     name_en: game.name_en, is_active: game.is_active, display_order: game.display_order, configuration: game.configuration, updated_at: new Date().toISOString() }).eq('id', game.id)
+  check(error)
+}
+export async function createGame(game: GameRecord) {
+  const { error } = await client().from('games').insert(game)
+  if (error?.code === '23505') throw new Error('معرّف اللعبة مستخدم بالفعل.')
   check(error)
 }
 export async function leaderboard(game: GameId | null, page: number, size: number): Promise<LeaderRow[]> {
@@ -60,13 +66,14 @@ export async function saveResult(result: StoredResult) {
   const { error: sessionError } = await db.from('game_sessions').upsert({
     id: result.sessionId, player_id: result.playerId, game_id: result.gameId,
     started_at: result.startedAt, completed_at: result.completedAt,
-  }, { onConflict: 'id', ignoreDuplicates: true })
+  }, { onConflict: 'id' })
   check(sessionError)
   const stats = result.stats as Record<string, unknown>
-  const completed = result.gameId === 'brain-rush' ||
-    (result.gameId === 'reaction' && Number(stats.highestCompletedLevel) === 10) ||
-    (result.gameId === 'memory' && Number(stats.levelsCompleted) === 3) ||
-    (result.gameId === 'escape-room' && stats.escaped === true)
+  const template = result.templateId ?? result.gameId
+  const completed = stats.quizCompleted === true || template === 'brain-rush' ||
+    (template === 'reaction' && Number(stats.highestCompletedLevel) === 10) ||
+    (template === 'memory' && Number(stats.levelsCompleted) === 3) ||
+    (template === 'escape-room' && stats.escaped === true)
   const { error } = await db.from('game_attempts').upsert({
     outcome: completed ? 'completed' : 'failed',
     session_id: result.sessionId, player_id: result.playerId, game_id: result.gameId,
@@ -84,24 +91,31 @@ export async function updatePlayer(id: string, name: string) {
   if (error?.code === '23505') throw new Error('هذا الاسم مسجّل بالفعل.')
   check(error)
 }
-export async function deletePlayer(id: string) {
-  const { error } = await client().from('players').delete().eq('id', id)
-  if (error?.code === '23503') throw new Error('لا يمكن حذف لاعب لديه سجل مرتبط. احتفظ بالسجل وراجع بياناته.')
+export async function setPlayerArchived(id: string, archived: boolean) {
+  let query = client().from('players').update({ archived_at: archived ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq('id', id)
+  query = archived ? query.is('archived_at', null) : query.not('archived_at', 'is', null)
+  const { data, error } = await query.select('id').maybeSingle()
   check(error)
+  if (!data) throw new Error('حالة اللاعب تغيّرت بالفعل. حدّث القائمة وحاول مجددًا.')
 }
 export async function saveSettings(value: ArcadeSettings) {
   const { error } = await client().from('settings').upsert({ key: 'arcade', value, updated_at: new Date().toISOString() })
   check(error)
 }
-export async function listContent(table: ContentTable, page: number, size: number, search = '', difficulty = ''): Promise<ContentRecord[]> {
+export const defaultContentGames: Record<ContentTable, string> = {
+  brain_rush_questions: 'brain-rush', reaction_challenges: 'reaction', memory_content: 'memory', escape_room_content: 'escape-room',
+}
+export async function listContent(table: ContentTable, page: number, size: number, search = '', difficulty = '', gameId = defaultContentGames[table], category = ''): Promise<ContentRecord[]> {
   let query = client().from(table).select('*').order('display_order').order('created_at').range(page * size, (page + 1) * size - 1)
+  query = query.eq('game_id', gameId)
   if (search.trim()) query = query.ilike('title', '%' + search.trim().replace(/[%_]/g, '') + '%')
   if (difficulty && table === 'brain_rush_questions') query = query.eq('data->>difficulty', difficulty)
+  if (category && table === 'brain_rush_questions') query = query.eq('data->>category', category)
   const { data, error } = await query
   check(error); return (data ?? []) as ContentRecord[]
 }
-export async function saveContent(table: ContentTable, record: Omit<ContentRecord, 'id'> & { id?: string }) {
-  const { error } = await client().from(table).upsert({ ...record, updated_at: new Date().toISOString() })
+export async function saveContent(table: ContentTable, record: Omit<ContentRecord, 'id'> & { id?: string }, gameId = defaultContentGames[table]) {
+  const { error } = await client().from(table).upsert({ ...record, game_id: gameId, updated_at: new Date().toISOString() })
   check(error)
 }
 export async function deleteContent(table: ContentTable, id: string) {
@@ -132,4 +146,12 @@ export async function playerAttempts(id: string, page: number, size: number) {
   const { data, error } = await client().from('game_attempts').select('id,game_id,score,completed_at,statistics')
     .eq('player_id', id).order('completed_at', { ascending: false }).range(page * size, (page + 1) * size - 1)
   check(error); return (data ?? []) as import('./types').RecentAttempt[]
+}
+export async function resetLeaderboard(game: string | null, players: string[] | null) {
+  const { error } = await client().rpc('arcade_reset_leaderboard', { p_game: game, p_players: players })
+  check(error)
+}
+export async function searchRankings(game: string | null, search: string, page: number, size: number): Promise<LeaderRow[]> {
+  const { data, error } = await client().rpc('arcade_rankings_search', { p_game: game, p_search: search.trim(), p_limit: size, p_offset: page * size })
+  check(error); return (data ?? []) as LeaderRow[]
 }

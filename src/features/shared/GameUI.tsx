@@ -9,6 +9,9 @@ import { formatSeconds } from './utils'
 import type { ResultRow } from './types'
 import { GameSaveNotice } from './GameSaveNotice'
 import type { SaveStatus } from './useGameSession'
+import { useParticipation, type StartState } from '../../data/participation'
+import { getDatabasePlayer } from '../../data/pending'
+import { useGameInstance } from '../../games/instance'
 
 export function GameLayout({ children, tone = 'blue' }: { children: ReactNode; tone?: string }) {
   const reduce = useReducedMotion()
@@ -35,14 +38,23 @@ export function GameProgress({ value, max, label }: { value: number; max: number
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} className="progress-track"><i style={{ width: value / max * 100 + '%' }} /></div>
   </div>
 }
-export function GameInstructions({ description, rules, children, onStart, disabled = false }: {
-  description: string; rules: string[]; children?: ReactNode; onStart: () => void; disabled?: boolean
+export function GameInstructions({ description, rules, children, onStart, disabled = false, startState = 'idle' }: {
+  description: string; rules: string[]; children?: ReactNode; onStart: () => void; disabled?: boolean; startState?: StartState
 }) {
+  const gameId = useGameInstance('')
+  const participation = useParticipation()
+  const player = getDatabasePlayer()
+  const played = startState === 'played' || Boolean(participation.data?.includes(gameId))
   return <section className="game-panel instructions">
     <h2>قبل أن تبدأ</h2><p>{description}</p>
     <ul>{rules.map(rule => <li key={rule}>{rule}</li>)}</ul>
     {children}
-    <GameButton onClick={onStart} disabled={disabled}><Play size={18} /> ابدأ التحدي</GameButton>
+    {played && <p role="status" className="data-note">لقد لعبت هذه اللعبة مسبقاً</p>}
+    {startState === 'archived' && <p role="alert" className="form-error">هذا الملف مؤرشف ولا يمكنه بدء اللعب. <Link to="/" className="outline-button">تغيير اللاعب</Link></p>}
+    {!player && <p role="status" className="data-note">سجّل لاعبًا من صفحة الترحيب للبدء. <Link to="/">صفحة الترحيب</Link></p>}
+    {player && participation.isError && <p role="alert" className="form-error">تعذّر التحقق من توفر التحدي. <button type="button" onClick={() => void participation.refetch()}>إعادة المحاولة</button></p>}
+    {startState === 'error' && <p role="alert" className="form-error">تعذّر بدء التحدي. تحقق من الاتصال وحاول مجددًا.</p>}
+    <GameButton onClick={onStart} disabled={disabled || !player || participation.isPending || participation.isError || played || startState === 'starting' || startState === 'archived'}><Play size={18} /> {startState === 'starting' ? 'جارٍ البدء...' : 'ابدأ التحدي'}</GameButton>
   </section>
 }
 export function GameResults({ score, rows, message, onReplay, saveStatus, onRetrySave }: { score: number; rows: ResultRow[]; message: string; onReplay: () => void; saveStatus: SaveStatus; onRetrySave: () => void }) {
@@ -53,7 +65,8 @@ export function GameResults({ score, rows, message, onReplay, saveStatus, onRetr
     <div className="final-score"><span>النتيجة النهائية</span><strong>{score}</strong></div>
     <dl className="result-grid">{rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
     <GameSaveNotice status={saveStatus} onRetry={onRetrySave} />
-    <div className="game-actions"><GameButton onClick={onReplay} disabled={saveStatus === 'saving'}><RotateCcw size={18} /> العب مجددًا</GameButton>
+    <p className="data-note">لقد لعبت هذه اللعبة مسبقاً</p>
+    <div className="game-actions"><GameButton onClick={onReplay} disabled><RotateCcw size={18} /> العب مجددًا</GameButton>
       <Link className="outline-button" to="/hub"><ArrowRight size={18} /> العودة إلى المركز</Link></div>
   </motion.section>
 }

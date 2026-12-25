@@ -74,7 +74,7 @@ export function WelcomePage() {
                 onChange={event => { setName(event.target.value); setError(false); setDuplicate(false) }} />
             </div>
             {error && <p id="name-error" role="alert" className="form-error">يرجى إدخال اسم اللاعب للمتابعة.</p>}
-            {duplicate && <p role="alert" className="form-error">هذا الاسم مسجّل بالفعل. يرجى اختيار اسم آخر.</p>}
+            {duplicate && <p role="alert" className="form-error">هذا الاسم مسجّل بالفعل أو محفوظ لسجل مؤرشف. يرجى اختيار اسم آخر.</p>}
             <button className="primary-button" type="submit" disabled={busy || settings.isLoading}>{busy ? 'جارٍ إنشاء الملف...' : content.callToAction} <ArrowLeft size={20} /></button>
             {connectionError && <div className="form-error" role="alert">
               <p>تعذّر إنشاء الملف في قاعدة البيانات. تحقق من الاتصال وإعداد قاعدة البيانات.</p>

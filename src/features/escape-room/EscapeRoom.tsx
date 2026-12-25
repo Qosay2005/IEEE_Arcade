@@ -6,6 +6,7 @@ import { useDeadline } from '../shared/useDeadline'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
 import { useGameSetup } from '../shared/useGameSetup'
 import { GameSetupNotice } from '../shared/GameSetupNotice'
+import { arcadeAudio } from '../../audio/player'
 import { RoomScene } from './RoomScene'
 import type { RoomObject } from './RoomScene'
 import { PuzzlePanel } from './PuzzlePanel'
@@ -42,6 +43,7 @@ function RoomPlay({ onEnd, catalog, options }: { onEnd: (score: number, stats: E
   function advance(expected: number) {
     if (!canAct() || stageRef.current !== expected) return false
     stageRef.current++
+    arcadeAudio.effect(stageRef.current === 5 ? 'doorUnlocked' : stageRef.current === 1 ? 'clue' : 'puzzleSolved')
     setStage(stageRef.current)
     setPanel('clue')
     return true
@@ -64,11 +66,11 @@ function RoomPlay({ onEnd, catalog, options }: { onEnd: (score: number, stats: E
   function answerNumber(value: string) {
     const normalized = value.trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
     const expected = catalog?.answers[stageRef.current]
-    if ((panel !== 'clock' && panel !== 'drawer') || !(expected ? normalized === expected : solveNumber(stageRef.current, value))) return false
+    if ((panel !== 'clock' && panel !== 'drawer') || !(expected ? normalized === expected : solveNumber(stageRef.current, value))) { arcadeAudio.effect('wrong'); return false }
     return advance(stageRef.current)
   }
   function answerCode(value: string) {
-    if (panel !== 'box' || stageRef.current !== 3 || !(catalog?.answers[3] ? value === catalog.answers[3] : solveCode(value))) return false
+    if (panel !== 'box' || stageRef.current !== 3 || !(catalog?.answers[3] ? value === catalog.answers[3] : solveCode(value))) { arcadeAudio.effect('incorrectCode'); return false }
     return advance(3)
   }
   function collect() {
@@ -100,12 +102,14 @@ export function EscapeRoom() {
   const stats = session.result?.stats
   return <GameLayout tone="teal"><GameHeader title={setup.record?.name_ar || 'اهرب من الغرفة'} />
     {session.phase === 'intro' && <GameInstructions
-      description="أنت محبوس داخل غرفة غامضة! قدامك دقيقتين تكتشف الأسرار وتحل الألغاز وتلاقي المفتاح. هل بتقدر تهرب قبل ما يخلص الوقت؟"
+      description={setup.description || 'أنت محبوس داخل غرفة غامضة! قدامك دقيقتين تكتشف الأسرار وتحل الألغاز وتلاقي المفتاح. هل بتقدر تهرب قبل ما يخلص الوقت؟'}
       rules={['تفحّص الأشياء واجمع الأدلة بالترتيب لحل خمسة ألغاز مترابطة.', 'استخدم التلميحات المتاحة عند الحاجة.', 'تجمع نقاطًا عند حل الألغاز والخروج من الغرفة.']}
-      onStart={() => { setRoomCatalog(remoteCatalog); setOptions(roomOptions(setup.record?.configuration)); session.start() }} disabled={catalog.isLoading || setup.loading || setup.unavailable}>
+      startState={session.startState}
+      onStart={() => { void session.start(() => { setRoomCatalog(remoteCatalog); setOptions(roomOptions(setup.record?.configuration)) }) }}
+      disabled={catalog.isLoading || setup.loading || setup.unavailable || (setup.customInstance && !remoteCatalog)}>
       <GameSetupNotice unavailable={setup.unavailable} fallback={setup.error} />
       {setup.config.instructions && <p>{setup.config.instructions}</p>}
-      <CatalogNotice fallback={Boolean(catalog.isError || (catalog.data && !remoteCatalog))} />
+      <CatalogNotice required={setup.customInstance} fallback={Boolean(catalog.isError || (catalog.data && !remoteCatalog))} />
     </GameInstructions>}
     {session.phase === 'playing' && <RoomPlay onEnd={session.finish} catalog={roomCatalog} options={options} />}
     {session.phase === 'results' && session.result && stats && <GameResults saveStatus={session.saveStatus} onRetrySave={session.retrySave} score={session.result.score}
@@ -116,6 +120,7 @@ export function EscapeRoom() {
       onReplay={session.replay} />}
   </GameLayout>
 }
+
 
 
 
