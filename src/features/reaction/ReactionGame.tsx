@@ -2,8 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { GameLayout, GameHeader, GameInstructions, GameResults, GameTimer, GameProgress, ScoreBadge } from '../shared/GameUI'
 import { useGameSession } from '../shared/useGameSession'
 import { useDeadline } from '../shared/useDeadline'
+import { useGameSetup } from '../shared/useGameSetup'
+import { GameSetupNotice } from '../shared/GameSetupNotice'
+import { gameConfiguration } from '../../data/gameConfiguration'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
-import { colorNames, shapeNames, makeChallenge, reactionScore, reactionScoring, catalogChallenges } from './data'
+import { colorNames, shapeNames, makeChallenge, reactionScore, catalogChallenges } from './data'
 import type { Challenge, Choice } from './data'
 
 interface ReactionStats {
@@ -65,6 +68,8 @@ function ReactionRound({ challenge, index, score, onSuccess, onFail, onNext }: {
 export function ReactionGame() {
   const session = useGameSession<ReactionStats>('reaction')
   const catalog = useGameCatalog('reaction_challenges')
+  const setup = useGameSetup('reaction')
+  const [rules, setRules] = useState(() => gameConfiguration('reaction'))
   const [levelPoints, setLevelPoints] = useState<number[] | undefined>()
   const [challenges, setChallenges] = useState<Challenge[]>([])
   const [index, setIndex] = useState(0)
@@ -74,17 +79,19 @@ export function ReactionGame() {
   function start() {
     times.current = []; failed.current = 0; setIndex(0)
     const remote = catalog.data ? catalogChallenges(catalog.data) : null
+    setRules(setup.config)
     setLevelPoints(remote?.levelPoints)
-    setChallenges(remote?.challenges ?? Array.from({ length: 30 }, (_, i) => makeChallenge(Math.floor(i / 3) + 1, i % 3)))
+    const selected = remote?.challenges ?? Array.from({ length: 30 }, (_, i) => makeChallenge(Math.floor(i / 3) + 1, i % 3))
+    setChallenges(selected.map(c => ({ ...c, windowMs: Math.max(250, Math.round(c.windowMs * setup.config.timeScale)) })))
     session.start()
   }
   function finish() {
     const completed = Math.floor(times.current.length / 3)
     const average = times.current.length ? Math.round(times.current.reduce((a, b) => a + b, 0) / times.current.length) : 0
-    session.finish(reactionScore(completed, times.current, levelPoints), {
+    session.finish(reactionScore(completed, times.current, levelPoints, rules), {
       highestCompletedLevel: completed, successfulRounds: times.current.length, failedAttempts: failed.current,
       averageReactionMs: average, bestReactionMs: times.current.length ? Math.min(...times.current) : 0,
-      completionBonus: completed === 10 ? reactionScoring.completionBonus : 0,
+      completionBonus: completed === 10 ? rules.completionBonus : 0,
     })
   }
   function next() {
@@ -92,16 +99,18 @@ export function ReactionGame() {
     else setIndex(index + 1)
   }
   const stats = session.result?.stats
-  return <GameLayout tone="orange"><GameHeader title="لا تكبس الغلط!" />
+  return <GameLayout tone="orange"><GameHeader title={setup.record?.name_ar || 'لا تكبس الغلط!'} />
     {session.phase === 'intro' && <GameInstructions description="اختبر سرعة استجابتك عبر عشرة مستويات من التعليمات المتغيرة."
-      rules={['أكمل ثلاث جولات في كل مستوى لتنتقل إلى التالي.', 'أي اختيار خاطئ أو انتهاء للوقت ينهي التحدي.', 'كل مستوى يمنحك ٢٠ نقطة، وإكمال المستويات يمنحك ٥٠ نقطة إضافية.']}
-      onStart={start} disabled={catalog.isLoading}>
+      rules={['أكمل ثلاث جولات في كل مستوى لتنتقل إلى التالي.', 'أي اختيار خاطئ أو انتهاء للوقت ينهي التحدي.', 'تُضاف نقاط المستوى عند إكماله ومكافأة عند إنهاء جميع المستويات.']}
+      onStart={start} disabled={catalog.isLoading || setup.loading || setup.unavailable}>
+      <GameSetupNotice unavailable={setup.unavailable} fallback={setup.error} />
+      {setup.config.instructions && <p>{setup.config.instructions}</p>}
       <CatalogNotice fallback={Boolean(catalog.isError || (catalog.data && !catalogChallenges(catalog.data)))} />
       <div className="example-box"><strong>مثال على التحدي</strong><p>اضغط على الزر الأخضر وتجنب الأحمر.</p>
         <div className="example-colors"><span className="color-green">أخضر</span><span className="color-red">أحمر</span></div></div>
     </GameInstructions>}
     {session.phase === 'playing' && challenges[index] && <ReactionRound key={index} challenge={challenges[index]} index={index}
-      score={reactionScore(Math.floor(times.current.length / 3), times.current, levelPoints)}
+      score={reactionScore(Math.floor(times.current.length / 3), times.current, levelPoints, rules)}
       onSuccess={ms => { times.current.push(ms); refresh(n => n + 1) }}
       onFail={() => { failed.current = 1 }} onNext={next} />}
     {session.phase === 'results' && session.result && stats && <GameResults saveStatus={session.saveStatus} onRetrySave={session.retrySave} score={session.result.score}
@@ -112,6 +121,7 @@ export function ReactionGame() {
       onReplay={session.replay} />}
   </GameLayout>
 }
+
 
 
 

@@ -27,7 +27,8 @@ export function catalogMemory(records: ContentRecord[]): MemoryLevelConfig[] | n
     if (!row) return null
     const { pairs, cards, mistakes, seconds, points, previewMs } = row.data
     if (!Number.isInteger(pairs) || Number(pairs) < 1 || Number(pairs) > 12 || Number(cards) !== Number(pairs) * 2 ||
-      !Number.isInteger(mistakes) || Number(mistakes) < 0 || Number(seconds) <= 0 || Number(points) < 0 || Number(previewMs) <= 0) return null
+      !Number.isInteger(mistakes) || Number(mistakes) < 0 || !Number.isFinite(seconds) || Number(seconds) <= 0 ||
+      !Number.isFinite(points) || Number(points) < 0 || !Number.isFinite(previewMs) || Number(previewMs) <= 0) return null
     levels.push({ pairs: Number(pairs), mistakes: Number(mistakes), seconds: Number(seconds), points: Number(points), previewMs: Number(previewMs) })
   }
   return levels

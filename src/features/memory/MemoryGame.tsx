@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { GameLayout, GameHeader, GameInstructions, GameResults, GameTimer, GameProgress, ScoreBadge } from '../shared/GameUI'
 import { useGameSession } from '../shared/useGameSession'
 import { useDeadline } from '../shared/useDeadline'
+import { useGameSetup } from '../shared/useGameSetup'
+import { GameSetupNotice } from '../shared/GameSetupNotice'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
 import type { MemoryLevelConfig } from './data'
 import { makeCards, memoryScore, memorySettings, catalogMemory } from './data'
@@ -82,10 +84,18 @@ function MemoryLevel({ level, levels, onEnd }: { level: number; levels: readonly
 export function MemoryGame() {
   const session = useGameSession<MemoryStats>('memory')
   const catalog = useGameCatalog('memory_content')
+  const setup = useGameSetup('memory')
   const [levels, setLevels] = useState<readonly MemoryLevelConfig[]>(memorySettings.levels)
   const [level, setLevel] = useState(0)
   const totals = useRef({ matched: 0, mistakes: 0 })
-  function start() { totals.current = { matched: 0, mistakes: 0 }; setLevel(0); setLevels((catalog.data && catalogMemory(catalog.data)) || memorySettings.levels); session.start() }
+  function start() {
+    totals.current = { matched: 0, mistakes: 0 }; setLevel(0)
+    const levels = (catalog.data && catalogMemory(catalog.data)) || memorySettings.levels
+    setLevels(levels.map(level => ({ ...level, seconds: Math.max(1, Math.round(level.seconds * setup.config.timeScale)),
+      previewMs: Math.max(250, Math.round((('previewMs' in level ? level.previewMs : undefined) ?? memorySettings.previewMs) * setup.config.previewScale)),
+      points: Math.round(level.points * setup.config.pointsScale) })))
+    session.start()
+  }
   function onEnd(outcome: LevelOutcome) {
     totals.current.matched += outcome.matched
     totals.current.mistakes += outcome.mistakes
@@ -95,10 +105,12 @@ export function MemoryGame() {
       mistakes: totals.current.mistakes, completion: Math.round(completed / 3 * 100) })
   }
   const stats = session.result?.stats
-  return <GameLayout tone="violet"><GameHeader title="اختبر ذاكرتك" />
+  return <GameLayout tone="violet"><GameHeader title={setup.record?.name_ar || 'اختبر ذاكرتك'} />
     {session.phase === 'intro' && <GameInstructions description="احفظ الأرقام ثم اقلب البطاقات للعثور على كل زوج متطابق."
-      rules={['ستظهر البطاقات لوقت قصير قبل إخفائها.', 'اقلب بطاقتين في كل محاولة، وطابق الأرقام قبل انتهاء الوقت.', 'المستويات الثلاثة تضم ٣ ثم ٦ ثم ٨ أزواج. يُسمح بخطأين ثم خطأ واحد ثم دون أخطاء.']}
-      onStart={start} disabled={catalog.isLoading}>
+      rules={['ستظهر البطاقات لوقت قصير قبل إخفائها.', 'اقلب بطاقتين في كل محاولة، وطابق الأرقام قبل انتهاء الوقت.', 'تزداد صعوبة المستويات مع التقدم.']}
+      onStart={start} disabled={catalog.isLoading || setup.loading || setup.unavailable}>
+      <GameSetupNotice unavailable={setup.unavailable} fallback={setup.error} />
+      {setup.config.instructions && <p>{setup.config.instructions}</p>}
       <CatalogNotice fallback={Boolean(catalog.isError || (catalog.data && !catalogMemory(catalog.data)))} />
     </GameInstructions>}
     {session.phase === 'playing' && <MemoryLevel key={level} level={level} levels={levels} onEnd={onEnd} />}
@@ -109,5 +121,6 @@ export function MemoryGame() {
       onReplay={session.replay} />}
   </GameLayout>
 }
+
 
 

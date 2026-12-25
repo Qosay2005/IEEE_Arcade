@@ -7,6 +7,8 @@ import { GameCard } from '../components/ui/GameCard'
 import { games } from '../config/games'
 import { clearPlayerName, getPlayerName } from '../lib/player-session'
 import { useGames, useSettings } from '../data/queries'
+import { gameConfiguration } from '../data/gameConfiguration'
+import type { GameId } from '../features/shared/types'
 
 export function HubPage() {
   const name = getPlayerName()
@@ -15,6 +17,9 @@ export function HubPage() {
   const catalog = useGames()
   const settings = useSettings()
   if (!name) return <Navigate to="/" replace />
+  if (settings.data?.maintenanceMode) return <ArcadeFrame><section className="data-panel">
+    <h1>المنصة تحت الصيانة حاليًا</h1><Link to="/" className="outline-button">صفحة الترحيب</Link>
+  </section></ArcadeFrame>
 
   function changePlayer() {
     clearPlayerName()
@@ -38,16 +43,16 @@ export function HubPage() {
         <div className="section-heading">
           <div><p className="section-kicker">اختر مسارك</p><h2 id="games-title">التحديات المتاحة</h2></div>
                     <div className="row-actions">
-            <Link to="/profile" className="outline-button"><UserRound size={19} /> ملفي</Link>
+            {settings.data?.profileVisible !== false && <Link to="/profile" className="outline-button"><UserRound size={19} /> ملفي</Link>}
             {settings.data?.leaderboardVisible !== false && <Link to="/leaderboard" className="outline-button"><Trophy size={19} /> لوحة المتصدرين</Link>}
           </div>
         </div>
         <div className="game-grid">
-                    {games.filter(game => !catalog.data || catalog.data.some(g => g.id === game.slug && g.is_active))
+                    {games.filter(game => !catalog.data || catalog.data.some(g => g.id === game.slug && g.is_active && gameConfiguration(g.id as GameId, g.configuration).visible))
             .sort((a, b) => (catalog.data?.find(g => g.id === a.slug)?.display_order ?? 0) - (catalog.data?.find(g => g.id === b.slug)?.display_order ?? 0))
             .map((game, index) => {
               const record = catalog.data?.find(g => g.id === game.slug)
-              return <GameCard key={game.slug} game={record ? { ...game, arabicTitle: record.name_ar, description: record.description } : game} index={index} />
+              return <GameCard key={game.slug} game={record ? { ...game, title: record.name_en, arabicTitle: record.name_ar, description: record.description } : game} index={index} />
             })}
         </div>
       </section>

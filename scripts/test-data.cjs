@@ -21,6 +21,32 @@ const memory = load('src/features/memory/data.ts')
 const reaction = load('src/features/reaction/data.ts')
 const room = load('src/features/escape-room/puzzles.ts')
 const awards = load('src/data/achievements.ts')
+const website = load('src/data/website.ts')
+const configuration = load('src/data/gameConfiguration.ts')
+const editor = load('src/features/admin/contentFields.ts')
+
+test('website defaults preserve saved settings and normalize names', () => {
+  assert.equal(website.defaultSettings.eventName, 'NEXTGEN ENGINEERS')
+  assert.equal(website.normalizePlayerName('  Ahmad   Ali  '), 'Ahmad Ali')
+  const settings = website.resolveSettings({ title: 'IEEE ARCADE', boothMode: true, idleSeconds: -1 })
+  assert.equal(settings.title, 'IEEE ARCADE')
+  assert.equal(settings.boothMode, true)
+  assert.equal(settings.idleSeconds, 10)
+  assert.equal(settings.eventName, 'NEXTGEN ENGINEERS')
+})
+test('game configuration uses bounded per-game defaults', () => {
+  const brainConfig = configuration.gameConfiguration('brain-rush', { timeScale: 2, pointsScale: 99 })
+  assert.equal(brainConfig.timeScale, 2)
+  assert.equal(brainConfig.pointsScale, 1)
+  assert.equal(configuration.validateGameConfiguration('brain-rush', brainConfig), true)
+  assert.equal(configuration.validateGameConfiguration('brain-rush', { ...brainConfig, timeScale: -1 }), false)
+})
+test('editors reject malformed content', () => {
+  assert.ok(editor.checkContent('brain_rush_questions', { options: ['a'], correctIndex: 0 }))
+  assert.ok(editor.checkContent('memory_content', { cards: 5, pairs: 3 }))
+  assert.ok(editor.checkContent('reaction_challenges', { level: 1, choices: [], target: 0 }))
+  assert.ok(editor.checkContent('escape_room_content', { order: 4, answer: '12', points: 20 }))
+})
 
 test('brain catalog selects five increasing difficulties with four answers', () => {
   const rows = brain.questionBank['رياضيات'].flatMap((group, i) => group.map(([title, correct, ...wrong]) => ({

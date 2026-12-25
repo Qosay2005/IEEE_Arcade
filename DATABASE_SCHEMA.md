@@ -1,23 +1,10 @@
 # Application data model
 
-The first migration defines these ordinary application tables.
+The first migration creates players, games, game_sessions, game_attempts, achievements, player_achievements, settings, brain_rush_questions, reaction_challenges, memory_content and escape_room_content. The second seeds the catalog. Aggregate functions supply paginated rankings and player and dashboard summaries.
 
-| Table | Purpose |
-|---|---|
-| players | Display names and creation timestamps |
-| games | Game names, ordering, activity and configuration |
-| game_sessions | Client-described play sessions |
-| game_attempts | One unverified result per session, with statistics |
-| achievements | Achievement names, descriptions and icons |
-| player_achievements | Provisional achievement history |
-| settings | Arcade and Booth Mode preferences |
-| brain_rush_questions | Question text, choices and configuration |
-| reaction_challenges | Instructions, choices and timing |
-| memory_content | Level dimensions, timing and points |
-| escape_room_content | Ordered descriptions, clues and hints |
+Additional migrations extend the existing arcade settings record with website fields, create a duplicate-name review view and add a normalized player-name unique index. The unique index migration stops if duplicates exist. Review `player_name_duplicates`, rename records after reviewing their history, then retry the migration. No records are merged or deleted by these migrations.
 
-The second migration seeds the catalog. The schema includes primary and foreign keys, timestamps, checks and indexes. The ordinary aggregate functions `arcade_leaderboard`, `arcade_player_summary` and `arcade_dashboard_summary` return summaries without downloading all attempts.
+Game configuration lives in `games.configuration`. Game-specific content lives in each game's content table as structured JSON. Settings live in the `settings` row with key `arcade`.
 
-Global scores sum the best recorded score in each game. Individual rankings use the best score for the selected game. All records are unverified and player IDs are ordinary database identifiers, not authenticated identities.
+The migrations have not been applied by this work. Apply them in a development database before relying on new database behavior.
 
-Achievements are provisional client-calculated milestones. First Victory uses a score threshold of 60 in Brain Rush or 200 in Reaction, or the default maximum in Memory or Escape Room. The remaining milestones use the default maximum scores or participation in all four games. The player-achievement primary key avoids duplicate rows.

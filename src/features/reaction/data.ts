@@ -8,10 +8,11 @@ export const reactionScoring = {
   fastResponseMs: 500,
   fastResponseBonus: 0,
 } as const
-export function reactionScore(completedLevels: number, times: readonly number[], levelPoints?: number[]) {
+export function reactionScore(completedLevels: number, times: readonly number[], levelPoints?: number[],
+  scoring: { completionBonus: number; fastResponseMs: number; fastResponseBonus: number } = reactionScoring) {
   return (levelPoints ? levelPoints.slice(0, completedLevels).reduce((sum, points) => sum + points, 0) : completedLevels * reactionScoring.pointsPerLevel) +
-    (completedLevels === 10 ? reactionScoring.completionBonus : 0) +
-    times.filter(ms => ms <= reactionScoring.fastResponseMs).length * reactionScoring.fastResponseBonus
+    (completedLevels === 10 ? scoring.completionBonus : 0) +
+    times.filter(ms => ms <= scoring.fastResponseMs).length * scoring.fastResponseBonus
 }
 export type Color = 'green' | 'red' | 'blue' | 'yellow'
 export type Shape = 'circle' | 'square' | 'triangle' | 'diamond'
@@ -77,11 +78,14 @@ export function catalogChallenges(records: ContentRecord[]): { challenges: Chall
       Array.isArray(r.data.choices) && r.data.choices.length > 0 && Number(r.data.seconds) > 0 && Number(r.data.points) >= 0)
     if (rows.length < 3) return null
     const selected = shuffle(rows).slice(0, 3)
-    levelPoints.push(Number(selected[0].data.points))
+    // Each challenge specifies its level reward. The three selected values
+    // contribute equally to the completed level's integer reward.
+    levelPoints.push(Math.round(selected.reduce((sum, row) => sum + Number(row.data.points), 0) / selected.length))
     for (const row of selected) {
       const choices = row.data.choices as Choice[]
       if (!choices.every(c => c && typeof c.id === 'number' && ['green','red','blue','yellow'].includes(c.color) &&
         ['circle','square','triangle','diamond'].includes(c.shape) && typeof c.number === 'number') ||
+        new Set(choices.map(c => c.id)).size !== choices.length ||
         !choices.some(c => c.id === Number(row.data.target))) return null
       challenges.push({ instruction: String(row.data.instruction), choices, target: Number(row.data.target),
         timing: row.data.type === 'timing', windowMs: Number(row.data.seconds) * 1000 })

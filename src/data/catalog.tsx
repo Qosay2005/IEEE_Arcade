@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { getDatabasePlayer } from './pending'
 import { supabase } from '../lib/supabase'
 import { listContent } from './services'
 import { dataKeys } from './queries'
@@ -12,7 +11,7 @@ export function useGameCatalog(table: ContentTable) {
       const rows = await listContent(table, 0, 1000)
       return rows.filter(row => row.is_active)
     },
-    enabled: Boolean(supabase && getDatabasePlayer()),
+    enabled: Boolean(supabase),
     staleTime: 60000,
     retry: 1,
   })

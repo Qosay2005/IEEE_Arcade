@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase'
 import type { GameId } from '../features/shared/types'
 import type { Achievement, ArcadeSettings, Award, ContentRecord, ContentTable, GameRecord, LeaderRow, Player, PlayerSummary, StoredResult } from './types'
+import { normalizePlayerName, resolveSettings } from './website'
 
 function client() {
   if (!supabase) throw new Error('لم يتم إعداد اتصال قاعدة البيانات.')
@@ -10,7 +11,8 @@ function check(error: { code?: string } | null) {
   if (error) throw new Error('تعذّر الوصول إلى البيانات' + (error.code ? ' (' + error.code + ')' : '') + '.')
 }
 export async function createPlayer(name: string): Promise<Player> {
-  const { data, error } = await client().from('players').insert({ display_name: name.trim() }).select().single()
+  const { data, error } = await client().from('players').insert({ display_name: normalizePlayerName(name) }).select().single()
+  if (error?.code === '23505') throw new Error('هذا الاسم مسجّل بالفعل. يرجى اختيار اسم آخر.')
   check(error)
   return data as Player
 }
@@ -20,7 +22,8 @@ export async function getPlayer(id: string): Promise<Player | null> {
 }
 export async function listPlayers(search: string, page: number, size: number): Promise<Player[]> {
   let query = client().from('players').select('*').order('created_at', { ascending: false }).range(page * size, (page + 1) * size - 1)
-  if (search.trim()) query = query.ilike('display_name', '%' + search.trim().replace(/[%_]/g, '') + '%')
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search.trim())) query = query.eq('id', search.trim())
+  else if (search.trim()) query = query.ilike('display_name', '%' + search.trim().replace(/[%_]/g, '') + '%')
   const { data, error } = await query
   check(error); return (data ?? []) as Player[]
 }
@@ -30,7 +33,7 @@ export async function listGames(): Promise<GameRecord[]> {
 }
 export async function updateGame(game: GameRecord) {
   const { error } = await client().from('games').update({ name_ar: game.name_ar, description: game.description,
-    is_active: game.is_active, display_order: game.display_order, configuration: game.configuration, updated_at: new Date().toISOString() }).eq('id', game.id)
+    name_en: game.name_en, is_active: game.is_active, display_order: game.display_order, configuration: game.configuration, updated_at: new Date().toISOString() }).eq('id', game.id)
   check(error)
 }
 export async function leaderboard(game: GameId | null, page: number, size: number): Promise<LeaderRow[]> {
@@ -74,14 +77,27 @@ export async function saveResult(result: StoredResult) {
 }
 export async function readSettings(): Promise<ArcadeSettings> {
   const { data, error } = await client().from('settings').select('value').eq('key', 'arcade').single()
-  check(error); if (!data) throw new Error('الإعدادات غير متاحة.'); return data.value as ArcadeSettings
+  check(error); if (!data) throw new Error('الإعدادات غير متاحة.'); return resolveSettings(data.value)
+}
+export async function updatePlayer(id: string, name: string) {
+  const { error } = await client().from('players').update({ display_name: normalizePlayerName(name), updated_at: new Date().toISOString() }).eq('id', id)
+  if (error?.code === '23505') throw new Error('هذا الاسم مسجّل بالفعل.')
+  check(error)
+}
+export async function deletePlayer(id: string) {
+  const { error } = await client().from('players').delete().eq('id', id)
+  if (error?.code === '23503') throw new Error('لا يمكن حذف لاعب لديه سجل مرتبط. احتفظ بالسجل وراجع بياناته.')
+  check(error)
 }
 export async function saveSettings(value: ArcadeSettings) {
   const { error } = await client().from('settings').upsert({ key: 'arcade', value, updated_at: new Date().toISOString() })
   check(error)
 }
-export async function listContent(table: ContentTable, page: number, size: number): Promise<ContentRecord[]> {
-  const { data, error } = await client().from(table).select('*').order('display_order').order('created_at').range(page * size, (page + 1) * size - 1)
+export async function listContent(table: ContentTable, page: number, size: number, search = '', difficulty = ''): Promise<ContentRecord[]> {
+  let query = client().from(table).select('*').order('display_order').order('created_at').range(page * size, (page + 1) * size - 1)
+  if (search.trim()) query = query.ilike('title', '%' + search.trim().replace(/[%_]/g, '') + '%')
+  if (difficulty && table === 'brain_rush_questions') query = query.eq('data->>difficulty', difficulty)
+  const { data, error } = await query
   check(error); return (data ?? []) as ContentRecord[]
 }
 export async function saveContent(table: ContentTable, record: Omit<ContentRecord, 'id'> & { id?: string }) {
@@ -107,3 +123,13 @@ export function gameName(id: string) {
 }
 
 
+export async function duplicateNames(page: number, size: number) {
+  const { data, error } = await client().from('player_name_duplicates').select('*').order('normalized_name')
+    .range(page * size, (page + 1) * size - 1)
+  check(error); return (data ?? []) as { normalized_name: string; player_ids: string[]; player_count: number }[]
+}
+export async function playerAttempts(id: string, page: number, size: number) {
+  const { data, error } = await client().from('game_attempts').select('id,game_id,score,completed_at,statistics')
+    .eq('player_id', id).order('completed_at', { ascending: false }).range(page * size, (page + 1) * size - 1)
+  check(error); return (data ?? []) as import('./types').RecentAttempt[]
+}

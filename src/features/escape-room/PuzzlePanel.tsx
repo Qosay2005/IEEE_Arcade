@@ -6,8 +6,8 @@ import { GameButton } from '../shared/GameUI'
 
 export type Panel = RoomObject | 'clue' | 'hint' | null
 
-export function PuzzlePanel({ panel, stage, hint, description, clue, onClose, onCollect, onNumber, onCode, onOpenDrawer }: {
-  panel: Panel; stage: number; hint: string; description?: string; clue?: string; onClose: () => void; onCollect: () => void
+export function PuzzlePanel({ panel, stage, hint, description, clue, pattern, onClose, onCollect, onNumber, onCode, onOpenDrawer }: {
+  panel: Panel; stage: number; hint: string; description?: string; clue?: string; pattern?: string; onClose: () => void; onCollect: () => void
   onNumber: (value: string) => boolean; onCode: (value: string) => boolean; onOpenDrawer: () => void
 }) {
   const [input, setInput] = useState('')
@@ -39,7 +39,7 @@ export function PuzzlePanel({ panel, stage, hint, description, clue, onClose, on
       <GameButton onClick={onCollect}><KeyRound size={17} /> التقط الورقة</GameButton></>}
     {numberPuzzle && <form onSubmit={event => { event.preventDefault(); submitNumber() }}>
       <h3>{panel === 'clock' ? 'نمط الساعة' : 'لغز الدرج'}</h3>
-      {panel === 'clock' ? <><p>{description || 'ما العدد التالي في النمط؟'}</p><p className="number-pattern" dir="ltr">٢ ، ٤ ، ٨ ، ؟</p></> :
+      {panel === 'clock' ? <><p>{description || 'ما العدد التالي في النمط؟'}</p><p className="number-pattern" dir="ltr">{pattern || '٢ ، ٤ ، ٨ ، ؟'}</p></> :
         <p>{description || 'على الرف كتابان. في الدرج ثلاثة أقلام أكثر من عدد الكتب. كم قلمًا في الدرج؟'}</p>}
       <label className="puzzle-label" htmlFor="puzzle-number">إجابتك</label>
       <input id="puzzle-number" className="puzzle-input" inputMode="numeric" value={input} onChange={e => { setInput(e.target.value); setError(false) }} />

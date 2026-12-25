@@ -6,7 +6,7 @@ import { ArcadeFrame } from '../components/layout/ArcadeFrame'
 import { DataState, EmptyState } from '../components/ui/DataState'
 import { StatisticsList } from '../components/ui/StatisticsList'
 import { getDatabasePlayer, pendingResults } from '../data/pending'
-import { useAchievements, usePlayerSummary } from '../data/queries'
+import { useAchievements, usePlayerSummary, useSettings } from '../data/queries'
 import { achievementProgress } from '../data/achievements'
 import { getPlayer, gameName } from '../data/services'
 import { persistResult } from '../data/persist'
@@ -15,6 +15,7 @@ import { getPlayerName } from '../lib/player-session'
 
 const icons = { trophy: Trophy, brain: BrainCircuit, zap: Zap, memory: Layers3, key: KeyRound, compass: Compass }
 export function ProfilePage() {
+  const settings = useSettings()
   const id = getDatabasePlayer()
   const player = useQuery({ queryKey: ['arcade-data', 'player', id], queryFn: () => getPlayer(id!), enabled: Boolean(id && supabase) })
   const summary = usePlayerSummary(id)
@@ -34,6 +35,9 @@ export function ProfilePage() {
   const data = summary.data
   const favorite = data?.per_game.reduce<(typeof data.per_game)[number] | null>((best, g) => !best || g.attempts > best.attempts ? g : best, null)
   const progress = data ? achievementProgress(data) : []
+  if (settings.data?.profileVisible === false) return <ArcadeFrame><section className="data-panel">
+    <EmptyState>الملف الشخصي غير متاح حاليًا.</EmptyState><Link to="/hub" className="outline-button">العودة إلى المركز</Link>
+  </section></ArcadeFrame>
   return <ArcadeFrame>
     <div className="data-heading"><div><p className="section-kicker">ملف اللاعب</p><h1>{player.data?.display_name ?? getPlayerName() ?? 'الملف الشخصي'}</h1></div>
       <Link to="/hub" className="outline-button"><ArrowRight size={18} /> العودة إلى المركز</Link></div>

@@ -2,9 +2,9 @@ import { shuffle } from '../shared/utils'
 import type { ContentRecord } from '../../data/types'
 
 export const categories = ['رياضيات', 'تفكير منطقي', 'معلومات عامة'] as const
-export type Category = typeof categories[number]
+export type Category = string
 type QuestionSeed = readonly [string, string, string, string, string]
-export interface Question { prompt: string; options: string[]; correct: string; round?: { difficulty: string; points: number; seconds: number } }
+export interface Question { prompt: string; options: string[]; correct: string; explanation?: string; round?: { difficulty: string; points: number; seconds: number; penalty?: number } }
 export const rounds = [
   { difficulty: 'سهل', points: 10, seconds: 30 },
   { difficulty: 'سهل إلى متوسط', points: 15, seconds: 25 },
@@ -14,7 +14,7 @@ export const rounds = [
 ] as const
 
 // Each category has three questions per difficulty, in ascending order.
-export const questionBank: Record<Category, readonly (readonly QuestionSeed[])[]> = {
+export const questionBank: Record<typeof categories[number], readonly (readonly QuestionSeed[])[]> = {
   'رياضيات': [
     [
       ['كم يساوي ٣ + ٤؟', '٧', '٥', '٦', '٨'],
@@ -99,14 +99,15 @@ export const questionBank: Record<Category, readonly (readonly QuestionSeed[])[]
 }
 
 export function makeQuestions(category: Category): Question[] {
-  return questionBank[category].map(group => {
+  const bank = questionBank[category as typeof categories[number]] ?? questionBank[categories[0]]
+  return bank.map(group => {
     const [prompt, correct, ...others] = shuffle(group)[0]
     return { prompt, correct, options: shuffle([correct, ...others]) }
   })
 }
 
 
-export function questionRound(question: Question, index: number) {
+export function questionRound(question: Question, index: number): NonNullable<Question['round']> {
   return question.round ?? rounds[index]
 }
 export function catalogQuestions(records: ContentRecord[], category: Category): Question[] | null {
@@ -121,6 +122,7 @@ export function catalogQuestions(records: ContentRecord[], category: Category): 
     const options = (row.data.options as unknown[]).map(String)
     if (new Set(options).size !== 4) return null
     selected.push({ prompt: row.title, options: shuffle(options), correct: options[Number(row.data.correctIndex)],
+      explanation: typeof row.data.explanation === 'string' ? row.data.explanation : undefined,
       round: { difficulty: rounds[difficulty - 1].difficulty, points: Number(row.data.points), seconds: Number(row.data.seconds) } })
   }
   return selected

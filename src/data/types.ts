@@ -8,7 +8,11 @@ export interface RecentAttempt { id: string; game_id: GameId; score: number; com
 export interface Award { player_id: string; achievement_id: string; unlocked_at: string }
 export interface PlayerSummary { attempts: number; games_played: number; global_score: number; per_game: GameBest[]; recent: RecentAttempt[]; achievements: Award[] }
 export interface Achievement { id: string; name_ar: string; description_ar: string; icon: string }
-export interface ArcadeSettings { title: string; welcomeMessage: string; soundEffects: boolean; boothMode: boolean; idleSeconds: number; leaderboardVisible: boolean }
+export interface ArcadeSettings {
+  title: string; welcomeMessage: string; soundEffects: boolean; boothMode: boolean; idleSeconds: number; leaderboardVisible: boolean
+  eventName: string; homepageTitle: string; homepageSubtitle: string; description: string; callToAction: string
+  footerText: string; contact: string; socialUrl: string; registrationEnabled: boolean; maintenanceMode: boolean; profileVisible: boolean
+}
 export const contentTables = ['brain_rush_questions', 'reaction_challenges', 'memory_content', 'escape_room_content'] as const
 export type ContentTable = typeof contentTables[number]
 export interface ContentRecord { id: string; title: string; data: Record<string, unknown>; is_active: boolean; display_order: number }

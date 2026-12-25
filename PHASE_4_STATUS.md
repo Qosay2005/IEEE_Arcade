@@ -1,36 +1,16 @@
-# Phase 4 status
+# Website and workspace upgrade
 
-## COMPLETED AND VERIFIED
+## Implemented locally
 
-- Local TypeScript and production build checks are recorded in TESTING.md.
-- Local data-transformation tests cover all four game catalogs and provisional achievement progress.
-- Browser checks covered local gameplay, the profile empty state, leaderboard error state and development workspace error state.
-- A read-only connection check reached the configured Supabase API and received HTTP 404 / PGRST205 for the games table.
+The welcome hero displays the event identity. The development workspace includes website and general settings, game-specific configuration forms, content editors and player management. New game runs capture configured values. Existing results are unchanged.
 
-## IMPLEMENTED BUT NOT LIVE-TESTED
+Three migrations extend website settings, provide duplicate-name review and enforce normalized name uniqueness after existing duplicates are resolved.
 
-- `supabase/migrations/` contains the schema, aggregate queries and initial catalog.
-- `src/data/` contains ordinary reads, writes, result retry storage, provisional achievement calculations and query hooks.
-- `src/pages/` contains profile and leaderboard screens.
-- `src/features/admin/` contains the development-only data workspace and editing forms.
-- All four games can load catalog data and submit unverified results through `src/features/shared/useGameSession.ts`.
-- Booth Mode reads the settings when available and retains its local configuration fallback.
+## Verification
 
-## PARTIALLY IMPLEMENTED
+TypeScript, local data tests and the production build passed. The local browser showed the welcome hero, website editor, game list and game configuration form. No live writes or migrations were performed.
 
-- Live data operations and catalog editing have not been verified against a migrated database. The configured API did not find the games table.
-- Game catalog editing supports the existing game formats. Escape Room keeps fixed puzzle mechanics and solutions.
-- The settings record stores the sound-effects preference, but no new sound effects were added.
-- Pending results can be retried from the profile while the same local player reference remains in the tab.
+## Limits
 
-## BLOCKED BY POLICY RESTRICTIONS
+The admin workspace remains development-only and is not a production administration interface. Escape Room interactions retain their fixed sequence. Live persistence, concurrent registration and migration execution remain unverified. Apply migrations in a suitable development database and review duplicates before enabling the unique index.
 
-Authentication, authorization, RLS policies and trusted score or achievement enforcement were intentionally not implemented or tested.
-
-## BLOCKED BY MISSING CONFIGURATION
-
-Applying the migrations and verifying persistent records requires a suitable database environment. The configured API has not been shown to contain the application schema. No migration was applied or deployment verified.
-
-## NOT IMPLEMENTED
-
-Production administration, authenticated identities and independently verified rankings are not available. The development workspace has no access control.

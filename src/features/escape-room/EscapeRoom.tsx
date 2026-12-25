@@ -4,7 +4,8 @@ import { GameLayout, GameHeader, GameInstructions, GameResults, GameTimer, GameP
 import { useGameSession } from '../shared/useGameSession'
 import { useDeadline } from '../shared/useDeadline'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
-import { useGames } from '../../data/queries'
+import { useGameSetup } from '../shared/useGameSetup'
+import { GameSetupNotice } from '../shared/GameSetupNotice'
 import { RoomScene } from './RoomScene'
 import type { RoomObject } from './RoomScene'
 import { PuzzlePanel } from './PuzzlePanel'
@@ -30,7 +31,7 @@ function RoomPlay({ onEnd, catalog, options }: { onEnd: (score: number, stats: E
     ended.current = true
     const left = Math.round(clock.getRemaining())
     const success = escaped && left > 0 && stageRef.current === 5
-    onEnd(escapeScore(stageRef.current, success, catalog?.points, options.escapeBonus), { escaped: success, puzzlesSolved: stageRef.current,
+    onEnd(escapeScore(stageRef.current, success, catalog?.points, options.escapeBonus) - hintsRef.current * options.hintPenalty, { escaped: success, puzzlesSolved: stageRef.current,
       timeRemainingMs: left, hintsUsed: hintsRef.current })
   }
   function canAct() {
@@ -61,11 +62,13 @@ function RoomPlay({ onEnd, catalog, options }: { onEnd: (score: number, stats: E
     setPanel('hint')
   }
   function answerNumber(value: string) {
-    if ((panel !== 'clock' && panel !== 'drawer') || !solveNumber(stageRef.current, value)) return false
+    const normalized = value.trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    const expected = catalog?.answers[stageRef.current]
+    if ((panel !== 'clock' && panel !== 'drawer') || !(expected ? normalized === expected : solveNumber(stageRef.current, value))) return false
     return advance(stageRef.current)
   }
   function answerCode(value: string) {
-    if (panel !== 'box' || stageRef.current !== 3 || !solveCode(value)) return false
+    if (panel !== 'box' || stageRef.current !== 3 || !(catalog?.answers[3] ? value === catalog.answers[3] : solveCode(value))) return false
     return advance(3)
   }
   function collect() {
@@ -74,13 +77,13 @@ function RoomPlay({ onEnd, catalog, options }: { onEnd: (score: number, stats: E
   }
   return <section className="game-panel">
     <div className="game-status"><GameProgress label="الألغاز المحلولة" value={stage} max={5} />
-      <GameTimer remaining={clock.remaining} total={options.seconds * 1000} /><ScoreBadge score={escapeScore(stage, false, catalog?.points, options.escapeBonus)} /></div>
+      <GameTimer remaining={clock.remaining} total={options.seconds * 1000} /><ScoreBadge score={escapeScore(stage, false, catalog?.points, options.escapeBonus) - hintCount * options.hintPenalty} /></div>
     <div className="room-toolbar"><h2>الغرفة الغامضة</h2>
       <button type="button" className="outline-button" disabled={hintCount >= options.hints} onClick={useHint}>
         <Lightbulb size={18} /> تلميح · {options.hints - hintCount}</button></div>
     <div className="room-workspace"><RoomScene exposed={exposed} active={panel && panel !== 'clue' && panel !== 'hint' ? panel : null} onObject={inspect} />
       <PuzzlePanel key={panel + ':' + stage} panel={panel} stage={stage} hint={hintText} description={catalog?.descriptions[stage]} clue={catalog?.clues[stage - 1]} onClose={() => setPanel(null)}
-        onCollect={collect} onNumber={answerNumber} onCode={answerCode} onOpenDrawer={() => setPanel('drawer')} /></div>
+        pattern={catalog?.patterns[stage]} onCollect={collect} onNumber={answerNumber} onCode={answerCode} onOpenDrawer={() => setPanel('drawer')} /></div>
     <div className="inventory"><strong><KeyRound size={18} /> الأدلة والمقتنيات</strong>
       {stage === 0 ? <span>لا توجد أدلة بعد.</span> : <ul>{(catalog?.clues ?? clueText).slice(0, stage).map(clue => <li key={clue}>{clue}</li>)}</ul>}</div>
     {stage === 5 && <p role="status" className="feedback-good">المفتاح معك! اضغط الباب للخروج.</p>}
@@ -90,16 +93,18 @@ function RoomPlay({ onEnd, catalog, options }: { onEnd: (score: number, stats: E
 export function EscapeRoom() {
   const session = useGameSession<EscapeStats>('escape-room')
   const catalog = useGameCatalog('escape_room_content')
-  const games = useGames()
+  const setup = useGameSetup('escape-room')
   const [options, setOptions] = useState<RoomOptions>(() => roomOptions())
   const [roomCatalog, setRoomCatalog] = useState<RoomCatalog | null>(null)
   const remoteCatalog = catalog.data ? catalogEscape(catalog.data) : null
   const stats = session.result?.stats
-  return <GameLayout tone="teal"><GameHeader title="اهرب من الغرفة" />
+  return <GameLayout tone="teal"><GameHeader title={setup.record?.name_ar || 'اهرب من الغرفة'} />
     {session.phase === 'intro' && <GameInstructions
       description="أنت محبوس داخل غرفة غامضة! قدامك دقيقتين تكتشف الأسرار وتحل الألغاز وتلاقي المفتاح. هل بتقدر تهرب قبل ما يخلص الوقت؟"
       rules={['تفحّص الأشياء واجمع الأدلة بالترتيب لحل خمسة ألغاز مترابطة.', 'استخدم التلميحات المتاحة عند الحاجة.', 'تجمع نقاطًا عند حل الألغاز والخروج من الغرفة.']}
-      onStart={() => { setRoomCatalog(remoteCatalog); setOptions(roomOptions(games.data?.find(g => g.id === 'escape-room')?.configuration)); session.start() }} disabled={catalog.isLoading}>
+      onStart={() => { setRoomCatalog(remoteCatalog); setOptions(roomOptions(setup.record?.configuration)); session.start() }} disabled={catalog.isLoading || setup.loading || setup.unavailable}>
+      <GameSetupNotice unavailable={setup.unavailable} fallback={setup.error} />
+      {setup.config.instructions && <p>{setup.config.instructions}</p>}
       <CatalogNotice fallback={Boolean(catalog.isError || (catalog.data && !remoteCatalog))} />
     </GameInstructions>}
     {session.phase === 'playing' && <RoomPlay onEnd={session.finish} catalog={roomCatalog} options={options} />}
@@ -111,6 +116,7 @@ export function EscapeRoom() {
       onReplay={session.replay} />}
   </GameLayout>
 }
+
 
 
 

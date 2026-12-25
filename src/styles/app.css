@@ -226,3 +226,40 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--color-accent); 
 .statistics-list dt { color: var(--color-text-secondary); }
 .activity-list li { flex-wrap: wrap; align-items: center; }
 details summary { cursor: pointer; color: var(--color-primary); }
+
+/* Event identity */
+.event-identity {
+  position: relative; isolation: isolate; overflow: hidden; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  min-height: clamp(320px, 35vw, 470px); padding: clamp(24px, 4vw, 56px);
+  border-radius: 24px; color: white; text-align: center;
+  background-color: #105273;
+  background-image: radial-gradient(ellipse at 24% 20%, #238ab6 0%, transparent 65%),
+    linear-gradient(rgba(255,255,255,.075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.075) 1px, transparent 1px);
+  background-size: auto, 30px 30px, 30px 30px;
+}
+.event-orbit { position: absolute; z-index: -1; border: 1px solid rgba(155,229,255,.25); border-radius: 50%; aspect-ratio: 1; }
+.event-orbit-one { width: 75%; }
+.event-orbit-two { width: 105%; border-style: dashed; opacity: .7; }
+.event-mark { display: flex; align-items: center; gap: 3px; color: #9ce7ff; }
+.event-name { font-size: clamp(32px, 4.8vw, 70px); font-weight: 900; line-height: 1.08; letter-spacing: -.045em; overflow-wrap: anywhere; text-shadow: 0 3px 26px rgba(54,184,232,.28); }
+.event-rule { display: flex; gap: 5px; }
+.event-rule i { height: 4px; width: 25px; border-radius: 8px; background: #36b8e8; }
+.event-rule i:nth-child(2) { opacity: .6; } .event-rule i:nth-child(3) { opacity: .3; }
+@media (max-width: 680px) {
+  .event-identity { min-height: 220px; grid-row: 1; }
+  .event-name { font-size: clamp(32px, 10vw, 58px); }
+}
+
+.editor-check { display: flex; align-items: center; gap: 9px; min-height: 40px; font-weight: 700; }
+.editor-check input { accent-color: var(--color-primary); width: 18px; height: 18px; }
+.option-editor { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.choice-editor { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px; border: 1px solid var(--color-border); border-radius: 12px; }
+.choice-editor select, .choice-editor input { width: auto; min-width: 80px; flex: 1; }
+.content-preview { background: var(--color-background); }
+.content-preview strong { color: var(--color-primary); font-size: clamp(22px, 4vw, 38px); }
+@media (max-width: 760px) {
+  .admin-nav a { min-height: 44px; font-size: 13px; }
+  .admin-content .row-actions { justify-content: flex-start; }
+}

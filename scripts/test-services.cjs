@@ -23,6 +23,13 @@ function setup(response = { data: [], error: null }) {
   const exports = {}
   new Function('require', 'exports', js)(name => {
     if (name === '../lib/supabase') return { supabase: db }
+    if (name === './website') {
+      const source = fs.readFileSync(path.join(__dirname, '../src/data/website.ts'), 'utf8')
+      const output = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 })
+      const module = {}
+      new Function('exports', output)(module)
+      return module
+    }
     throw new Error('Unexpected import ' + name)
   }, exports)
   return { service: exports, calls }
