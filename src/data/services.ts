@@ -1,0 +1,109 @@
+import { supabase } from '../lib/supabase'
+import type { GameId } from '../features/shared/types'
+import type { Achievement, ArcadeSettings, Award, ContentRecord, ContentTable, GameRecord, LeaderRow, Player, PlayerSummary, StoredResult } from './types'
+
+function client() {
+  if (!supabase) throw new Error('لم يتم إعداد اتصال قاعدة البيانات.')
+  return supabase
+}
+function check(error: { code?: string } | null) {
+  if (error) throw new Error('تعذّر الوصول إلى البيانات' + (error.code ? ' (' + error.code + ')' : '') + '.')
+}
+export async function createPlayer(name: string): Promise<Player> {
+  const { data, error } = await client().from('players').insert({ display_name: name.trim() }).select().single()
+  check(error)
+  return data as Player
+}
+export async function getPlayer(id: string): Promise<Player | null> {
+  const { data, error } = await client().from('players').select('*').eq('id', id).maybeSingle()
+  check(error); return data as Player | null
+}
+export async function listPlayers(search: string, page: number, size: number): Promise<Player[]> {
+  let query = client().from('players').select('*').order('created_at', { ascending: false }).range(page * size, (page + 1) * size - 1)
+  if (search.trim()) query = query.ilike('display_name', '%' + search.trim().replace(/[%_]/g, '') + '%')
+  const { data, error } = await query
+  check(error); return (data ?? []) as Player[]
+}
+export async function listGames(): Promise<GameRecord[]> {
+  const { data, error } = await client().from('games').select('*').order('display_order')
+  check(error); return (data ?? []) as GameRecord[]
+}
+export async function updateGame(game: GameRecord) {
+  const { error } = await client().from('games').update({ name_ar: game.name_ar, description: game.description,
+    is_active: game.is_active, display_order: game.display_order, configuration: game.configuration, updated_at: new Date().toISOString() }).eq('id', game.id)
+  check(error)
+}
+export async function leaderboard(game: GameId | null, page: number, size: number): Promise<LeaderRow[]> {
+  const { data, error } = await client().rpc('arcade_leaderboard', { p_game: game, p_limit: size, p_offset: page * size })
+  check(error); return (data ?? []) as LeaderRow[]
+}
+export async function playerSummary(id: string): Promise<PlayerSummary> {
+  const { data, error } = await client().rpc('arcade_player_summary', { p_player: id })
+  check(error); return data as PlayerSummary
+}
+export async function listAchievements(): Promise<Achievement[]> {
+  const { data, error } = await client().from('achievements').select('*').order('id')
+  check(error); return (data ?? []) as Achievement[]
+}
+export async function storeAwards(playerId: string, ids: string[]) {
+  if (!ids.length) return
+  const { error } = await client().from('player_achievements').upsert(ids.map(achievement_id => ({ player_id: playerId, achievement_id })),
+    { onConflict: 'player_id,achievement_id', ignoreDuplicates: true })
+  check(error)
+}
+// Records are client-submitted and always displayed as unverified.
+export async function saveResult(result: StoredResult) {
+  const db = client()
+  const { error: sessionError } = await db.from('game_sessions').upsert({
+    id: result.sessionId, player_id: result.playerId, game_id: result.gameId,
+    started_at: result.startedAt, completed_at: result.completedAt,
+  }, { onConflict: 'id', ignoreDuplicates: true })
+  check(sessionError)
+  const stats = result.stats as Record<string, unknown>
+  const completed = result.gameId === 'brain-rush' ||
+    (result.gameId === 'reaction' && Number(stats.highestCompletedLevel) === 10) ||
+    (result.gameId === 'memory' && Number(stats.levelsCompleted) === 3) ||
+    (result.gameId === 'escape-room' && stats.escaped === true)
+  const { error } = await db.from('game_attempts').upsert({
+    outcome: completed ? 'completed' : 'failed',
+    session_id: result.sessionId, player_id: result.playerId, game_id: result.gameId,
+    score: result.score, started_at: result.startedAt, completed_at: result.completedAt,
+    duration_seconds: result.durationMs / 1000, statistics: result.stats,
+  }, { onConflict: 'session_id', ignoreDuplicates: true })
+  check(error)
+}
+export async function readSettings(): Promise<ArcadeSettings> {
+  const { data, error } = await client().from('settings').select('value').eq('key', 'arcade').single()
+  check(error); if (!data) throw new Error('الإعدادات غير متاحة.'); return data.value as ArcadeSettings
+}
+export async function saveSettings(value: ArcadeSettings) {
+  const { error } = await client().from('settings').upsert({ key: 'arcade', value, updated_at: new Date().toISOString() })
+  check(error)
+}
+export async function listContent(table: ContentTable, page: number, size: number): Promise<ContentRecord[]> {
+  const { data, error } = await client().from(table).select('*').order('display_order').order('created_at').range(page * size, (page + 1) * size - 1)
+  check(error); return (data ?? []) as ContentRecord[]
+}
+export async function saveContent(table: ContentTable, record: Omit<ContentRecord, 'id'> & { id?: string }) {
+  const { error } = await client().from(table).upsert({ ...record, updated_at: new Date().toISOString() })
+  check(error)
+}
+export async function deleteContent(table: ContentTable, id: string) {
+  const { error } = await client().from(table).delete().eq('id', id)
+  check(error)
+}
+export async function recentAttempts(page: number, size: number) {
+  const { data, error } = await client().from('game_attempts').select('id,player_id,game_id,score,completed_at,statistics,verification_status')
+    .order('completed_at', { ascending: false }).range(page * size, (page + 1) * size - 1)
+  check(error); return (data ?? []) as (import('./types').RecentAttempt & { player_id: string; verification_status: string })[]
+}
+export async function dashboardTotals() {
+  const { data, error } = await client().rpc('arcade_dashboard_summary')
+  check(error)
+  return data as { players: number; attempts: number; completed: number; average_score: number; counts: { game: string; count: number }[] }
+}
+export function gameName(id: string) {
+  return ({ 'brain-rush': 'تحدي سرعة الدماغ', reaction: 'لا تكبس الغلط!', memory: 'اختبر ذاكرتك', 'escape-room': 'اهرب من الغرفة' } as Record<string, string>)[id] ?? id
+}
+
+
