@@ -42,19 +42,19 @@ test('player list requests a bounded page and applies search', async () => {
   assert.ok(calls.some(c => c[0] === 'ilike' && c[1] === 'display_name'))
   assert.ok(calls.some(c => c[0] === 'is' && c[1] === 'archived_at' && c[2] === null))
 })
-test('archiving updates only the player status and never deletes history', async () => {
-  const { service, calls } = setup({ data: { id: 'player' }, error: null })
-  await service.setPlayerArchived('player', true)
-  assert.ok(calls.some(c => c[0] === 'update' && typeof c[1].archived_at === 'string'))
-  assert.ok(calls.some(c => c[0] === 'eq' && c[1] === 'id' && c[2] === 'player'))
-  assert.ok(!calls.some(c => c[0] === 'delete'))
-})
-test('restoring and listing archived players use the archived status', async () => {
-  const { service, calls } = setup({ data: { id: 'player' }, error: null })
-  await service.setPlayerArchived('player', false)
-  assert.ok(calls.some(c => c[0] === 'update' && c[1].archived_at === null))
+test('existing archived players can still be listed read-only', async () => {
+  const { service, calls } = setup()
   await service.listPlayers('', 0, 20, true)
   assert.ok(calls.some(c => c[0] === 'not' && c[1] === 'archived_at'))
+})
+test('registration normalizes names before insertion', async () => {
+  const { service, calls } = setup({ data: { id: 'player' }, error: null })
+  await service.createPlayer('  Test   Player  ')
+  assert.ok(calls.some(c => c[0] === 'insert' && c[1].display_name === 'Test Player'))
+})
+test('active name conflicts are reported when registering', async () => {
+  const { service } = setup({ data: null, error: { code: '23505' } })
+  await assert.rejects(() => service.createPlayer('Qosay'), /مسجّل بالفعل/)
 })
 test('leaderboard uses the requested game and page', async () => {
   const { service, calls } = setup()

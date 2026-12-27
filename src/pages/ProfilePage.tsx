@@ -45,7 +45,6 @@ export function ProfilePage() {
       <Link className="outline-button" to="/">العودة إلى الترحيب</Link></section> :
       <DataState loading={player.isPending || summary.isPending} error={player.isError || summary.isError} retry={() => { void player.refetch(); void summary.refetch() }}>
         {data && <>
-          <p className="data-note">النتائج والإنجازات مبنية على بيانات غير موثّقة.</p>
           <div className="stat-grid">
             <div><span>إجمالي المحاولات</span><strong>{data.attempts}</strong></div>
             <div><span>الألعاب المختلفة</span><strong>{data.games_played}</strong></div>

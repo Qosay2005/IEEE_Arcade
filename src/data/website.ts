@@ -10,7 +10,7 @@ export const defaultSettings: ArcadeSettings = {
   callToAction: 'ابدأ اللعب',
   footerText: 'جمعية علوم الحاسوب · IEEE',
   contact: '', socialUrl: '', registrationEnabled: true, maintenanceMode: false, profileVisible: true,
-  soundEffects: false, boothMode: false, idleSeconds: 90, leaderboardVisible: true,
+  boothMode: false, idleSeconds: 90, leaderboardVisible: true,
 }
 
 export function resolveSettings(value: unknown): ArcadeSettings {

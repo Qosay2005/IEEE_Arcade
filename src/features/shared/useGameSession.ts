@@ -5,7 +5,6 @@ import { persistResult } from '../../data/persist'
 import type { StoredResult } from '../../data/types'
 import type { GameId, GamePhase, GameResult } from './types'
 import { useGameInstance } from '../../games/instance'
-import { arcadeAudio } from '../../audio/player'
 import { participationKey, startGame, type StartState } from '../../data/participation'
 import { queryClient } from '../../lib/query-client'
 
@@ -48,7 +47,6 @@ export function useGameSession<T extends object>(templateId: GameId) {
     prepare()
     setStartState('idle')
     finished.current = false
-    arcadeAudio.setPhase('playing'); arcadeAudio.effect('gameStart')
     setPhase('playing')
     return true
   }
@@ -71,11 +69,6 @@ export function useGameSession<T extends object>(templateId: GameId) {
     const completed: GameResult<T> = { playerName: getPlayerName(), gameId, score, startedAt: new Date(started.current).toISOString(),
       completedAt: new Date(end).toISOString(), durationMs: elapsed, stats }
     setResult(completed)
-    arcadeAudio.setPhase('results')
-    const details = stats as Record<string, unknown>
-    const won = templateId === 'brain-rush' || details.quizCompleted === true ||
-      details.highestCompletedLevel === 10 || details.levelsCompleted === 3 || details.escaped === true
-    arcadeAudio.effect(won ? 'victory' : 'failure')
     setPhase('results')
     if (record.current) {
       const stored: StoredResult = { ...record.current, gameId, templateId, score, startedAt: completed.startedAt,
@@ -94,7 +87,6 @@ export function useGameSession<T extends object>(templateId: GameId) {
     setStartState('idle')
     setResult(null)
     setPhase('intro')
-    arcadeAudio.setPhase('menu')
   }
   return { phase, result, start, startState, finish, replay, saveStatus, retrySave }
 }

@@ -4,7 +4,6 @@ import { useGameSession } from '../shared/useGameSession'
 import { useDeadline } from '../shared/useDeadline'
 import { useGameSetup } from '../shared/useGameSetup'
 import { GameSetupNotice } from '../shared/GameSetupNotice'
-import { arcadeAudio } from '../../audio/player'
 import { gameConfiguration } from '../../data/gameConfiguration'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
 import { colorNames, shapeNames, makeChallenge, reactionScore, catalogChallenges } from './data'
@@ -36,7 +35,7 @@ function ReactionRound({ challenge, index, score, onSuccess, onFail, onNext }: {
   useEffect(() => () => window.clearTimeout(delay.current), [])
   useEffect(() => {
     if (!challenge.timing) return
-    const timer = window.setTimeout(() => { setReady(true); arcadeAudio.effect('signal') }, 900 + Math.random() * 1400)
+    const timer = window.setTimeout(() => { setReady(true) }, 900 + Math.random() * 1400)
     return () => clearTimeout(timer)
   }, [challenge])
   useLayoutEffect(() => { if (ready) started.current = performance.now() }, [ready])
@@ -49,7 +48,6 @@ function ReactionRound({ challenge, index, score, onSuccess, onFail, onNext }: {
     const success = !timeout && ready && id === challenge.target
     const ms = Math.max(0, Math.round(performance.now() - started.current))
     setFeedback({ success, ms, timeout })
-    arcadeAudio.effect(success ? 'correct' : 'wrong')
     if (success) onSuccess(ms)
     else onFail()
     delay.current = window.setTimeout(onNext, 800)

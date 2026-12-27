@@ -2,9 +2,9 @@ import type { SaveStatus } from './useGameSession'
 
 export function GameSaveNotice({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
   const labels: Record<SaveStatus, string> = {
-    local: 'هذه نتيجة محلية غير محفوظة وغير موثّقة.',
-    saving: 'جارٍ حفظ النتيجة غير الموثّقة...',
-    saved: 'حُفظت النتيجة بوصفها غير موثّقة.',
+    local: 'هذه نتيجة محلية غير محفوظة.',
+    saving: 'جارٍ حفظ النتيجة...',
+    saved: 'حُفظت النتيجة.',
     'saved-no-awards': 'حُفظت النتيجة، وتعذّر تحديث الإنجازات.',
     error: 'تعذّر حفظ النتيجة. يمكنك إعادة المحاولة.',
   }

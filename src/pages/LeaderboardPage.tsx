@@ -27,7 +27,6 @@ export function LeaderboardPage() {
   return <ArcadeFrame>
     <div className="data-heading"><div><p className="section-kicker">ترتيب اللاعبين</p><h1><Trophy size={28} /> لوحة المتصدرين</h1></div>
       <Link to="/hub" className="outline-button"><ArrowRight size={18} /> العودة إلى المركز</Link></div>
-    <p className="data-note">الترتيب مبني على نتائج يرسلها اللاعبون ولم تُوثّق بصورة مستقلة.</p>
     <nav className="data-tabs" aria-label="اختيار الترتيب">
       <Link className={!game ? 'active' : ''} to="/leaderboard" onClick={() => setPage(0)}>الترتيب العام</Link>
       {choices.map(g => <Link key={g.slug} className={game === g.slug ? 'active' : ''} to={'/leaderboard/' + g.slug} onClick={() => setPage(0)}>{g.arabicTitle}</Link>)}

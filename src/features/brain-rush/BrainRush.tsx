@@ -4,7 +4,6 @@ import { useGameSession } from '../shared/useGameSession'
 import { useDeadline } from '../shared/useDeadline'
 import { useGameSetup } from '../shared/useGameSetup'
 import { GameSetupNotice } from '../shared/GameSetupNotice'
-import { arcadeAudio } from '../../audio/player'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
 import { categories, makeQuestions, catalogQuestions, questionRound } from './data'
 import type { Category, Question } from './data'
@@ -27,7 +26,6 @@ function QuestionRound({ question, index, score, onAnswer, onNext }: {
     locked.current = true
     const answer: Answer = choice === null || clock.getRemaining() <= 0 ? 'timeout' : choice === question.correct ? 'correct' : 'wrong'
     setFeedback(answer)
-    arcadeAudio.effect(answer === 'correct' ? 'correct' : answer === 'timeout' ? 'countdown' : 'wrong')
     onAnswer(answer)
     delay.current = window.setTimeout(onNext, 950)
   }

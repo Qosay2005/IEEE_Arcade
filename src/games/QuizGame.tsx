@@ -9,7 +9,6 @@ import { useGames, useSettings } from '../data/queries'
 import { listContent } from '../data/services'
 import { supabase } from '../lib/supabase'
 import { shuffle } from '../features/shared/utils'
-import { arcadeAudio } from '../audio/player'
 
 type QuizQuestion = NonNullable<ReturnType<typeof quizQuestion>>
 function QuizRound({ question, index, total, score, onAnswer }: {
@@ -25,7 +24,6 @@ function QuizRound({ question, index, total, score, onAnswer }: {
     locked.current = true
     const selected = clock.getRemaining() <= 0 ? -1 : choice
     setAnswered(selected)
-    arcadeAudio.effect(selected === question.correct ? 'correct' : 'wrong')
     delay.current = setTimeout(() => onAnswer(selected === question.correct), 650)
   }
   return <section className="game-panel"><div className="game-status">

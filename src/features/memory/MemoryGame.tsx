@@ -4,7 +4,6 @@ import { useGameSession } from '../shared/useGameSession'
 import { useDeadline } from '../shared/useDeadline'
 import { useGameSetup } from '../shared/useGameSetup'
 import { GameSetupNotice } from '../shared/GameSetupNotice'
-import { arcadeAudio } from '../../audio/player'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
 import type { MemoryLevelConfig } from './data'
 import { makeCards, memoryScore, memorySettings, catalogMemory } from './data'
@@ -30,7 +29,6 @@ function MemoryLevel({ level, levels, onEnd }: { level: number; levels: readonly
   function end(won: boolean) {
     if (ended.current) return
     ended.current = true
-    if (won) arcadeAudio.effect('roundComplete')
     clearTimeout(delay.current)
     onEnd({ won, matched: matchedRef.current.length / 2, mistakes: mistakesRef.current })
   }
@@ -41,14 +39,12 @@ function MemoryLevel({ level, levels, onEnd }: { level: number; levels: readonly
     if (preview || locked.current || ended.current || matchedRef.current.includes(index) || openRef.current.includes(index)) return
     if (clock.getRemaining() <= 0) { end(false); return }
     const next = [...openRef.current, index]
-    arcadeAudio.effect('flip')
     openRef.current = next
     setOpen(next)
     if (next.length !== 2) return
     locked.current = true
     const [a, b] = next
     if (cards[a] === cards[b]) {
-      arcadeAudio.effect('match')
       const found = [...matchedRef.current, a, b]
       matchedRef.current = found
       setMatched(found)
@@ -56,7 +52,6 @@ function MemoryLevel({ level, levels, onEnd }: { level: number; levels: readonly
       locked.current = false
       if (found.length === cards.length) end(true)
     } else {
-      arcadeAudio.effect('mismatch')
       mistakesRef.current++
       setMistakes(mistakesRef.current)
       delay.current = window.setTimeout(() => {

@@ -7,7 +7,7 @@ import { ArcadeFrame } from '../components/layout/ArcadeFrame'
 import { EventIdentity } from '../components/ui/EventIdentity'
 import { getPlayerName, setPlayerName } from '../lib/player-session'
 import { supabase } from '../lib/supabase'
-import { createPlayer } from '../data/services'
+import { createPlayer, getPlayer } from '../data/services'
 import { useSettings } from '../data/queries'
 import { clearDatabasePlayer, getDatabasePlayer, setDatabasePlayer } from '../data/pending'
 import { defaultSettings } from '../data/website'
@@ -37,11 +37,19 @@ export function WelcomePage() {
     setConnectionError(false)
     setDuplicate(false)
     if (getPlayerName() !== normalizePlayerName(name)) clearDatabasePlayer()
-    if (supabase && !getDatabasePlayer()) {
+    if (supabase) {
       setBusy(true)
       try {
-        const player = await createPlayer(name)
-        setDatabasePlayer(player.id)
+        const storedId = getDatabasePlayer()
+        if (storedId) {
+          const stored = await getPlayer(storedId)
+          if (!stored || stored.archived_at) clearDatabasePlayer()
+        }
+        if (!getDatabasePlayer()) {
+          if (!content.registrationEnabled) return
+          const player = await createPlayer(name)
+          setDatabasePlayer(player.id)
+        }
       } catch (error) {
         if (error instanceof Error && error.message.includes('مسجّل بالفعل')) setDuplicate(true)
         else setConnectionError(true)
@@ -74,7 +82,7 @@ export function WelcomePage() {
                 onChange={event => { setName(event.target.value); setError(false); setDuplicate(false) }} />
             </div>
             {error && <p id="name-error" role="alert" className="form-error">يرجى إدخال اسم اللاعب للمتابعة.</p>}
-            {duplicate && <p role="alert" className="form-error">هذا الاسم مسجّل بالفعل أو محفوظ لسجل مؤرشف. يرجى اختيار اسم آخر.</p>}
+            {duplicate && <p role="alert" className="form-error">هذا الاسم مسجّل بالفعل. يرجى اختيار اسم آخر.</p>}
             <button className="primary-button" type="submit" disabled={busy || settings.isLoading}>{busy ? 'جارٍ إنشاء الملف...' : content.callToAction} <ArrowLeft size={20} /></button>
             {connectionError && <div className="form-error" role="alert">
               <p>تعذّر إنشاء الملف في قاعدة البيانات. تحقق من الاتصال وإعداد قاعدة البيانات.</p>

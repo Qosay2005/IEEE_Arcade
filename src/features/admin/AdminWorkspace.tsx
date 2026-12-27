@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, Settings, Users, Gamepad2, Trophy, ListChecks, Timer, Volume2 } from 'lucide-react'
+import { BarChart3, Settings, Users, Gamepad2, Trophy, ListChecks, Timer } from 'lucide-react'
 import { ArcadeFrame } from '../../components/layout/ArcadeFrame'
 import { DataState, EmptyState, Pagination } from '../../components/ui/DataState'
 import { dataKeys } from '../../data/queries'
@@ -16,7 +16,6 @@ import { WebsiteEditor } from './WebsiteEditor'
 import { ChoicesEditor } from './ChoicesEditor'
 import { QuizEditor } from './QuizEditor'
 import { LeaderboardManager } from './LeaderboardManager'
-import { AudioManager } from './AudioManager'
 import { ContentManager } from './ContentManager'
 import { isBuiltin, templateContentTable, templateOf } from '../../games/registry'
 import { useGames } from '../../data/queries'
@@ -27,7 +26,6 @@ const nav = [
   { path: '/games', label: 'الألعاب', icon: Gamepad2 }, { path: '/content', label: 'الأسئلة والتحديات', icon: ListChecks },
   { path: '/timers', label: 'الوقت والنقاط', icon: Timer }, { path: '/leaderboard', label: 'الترتيب', icon: Trophy },
   { path: '/website', label: 'محتوى الموقع', icon: Settings }, { path: '/settings', label: 'الإعدادات العامة', icon: Settings },
-  { path: '/audio', label: 'الموسيقى والمؤثرات', icon: Volume2 },
 ]
 function useRefresh() {
   const qc = useQueryClient()
@@ -163,7 +161,7 @@ export function AdminWorkspace() {
                   ? <ContentEditor key={contentId} table={templateContentTable(templateOf(contentGame))!} gameId={contentId} /> : <EmptyState>القالب غير متاح.</EmptyState> :
             (path === '/games' || path.startsWith('/games/')) ? <GameManager key={path} id={path.split('/')[2]} /> :
             path === '/content' ? <ContentManager /> : path === '/timers' ? <ContentManager timers /> :
-            path === '/leaderboard' ? <LeaderboardManager /> : path === '/audio' ? <AudioManager /> : path === '/settings' ? <WebsiteEditor general /> : path === '/website' ? <WebsiteEditor /> :
+            path === '/leaderboard' ? <LeaderboardManager /> : path === '/settings' ? <WebsiteEditor general /> : path === '/website' ? <WebsiteEditor /> :
               table ? <ContentEditor key={table} table={table} /> : <Navigate to="/admin" replace />}
         </section></div>}
   </ArcadeFrame>

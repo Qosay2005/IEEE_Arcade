@@ -12,7 +12,7 @@ function check(error: { code?: string } | null) {
 }
 export async function createPlayer(name: string): Promise<Player> {
   const { data, error } = await client().from('players').insert({ display_name: normalizePlayerName(name) }).select().single()
-  if (error?.code === '23505') throw new Error('هذا الاسم مسجّل بالفعل أو محفوظ لسجل مؤرشف. يرجى اختيار اسم آخر.')
+  if (error?.code === '23505') throw new Error('هذا الاسم مسجّل بالفعل. يرجى اختيار اسم آخر.')
   check(error)
   return data as Player
 }
@@ -60,7 +60,7 @@ export async function storeAwards(playerId: string, ids: string[]) {
     { onConflict: 'player_id,achievement_id', ignoreDuplicates: true })
   check(error)
 }
-// Records are client-submitted and always displayed as unverified.
+// Results are client-submitted.
 export async function saveResult(result: StoredResult) {
   const db = client()
   const { error: sessionError } = await db.from('game_sessions').upsert({
@@ -90,13 +90,6 @@ export async function updatePlayer(id: string, name: string) {
   const { error } = await client().from('players').update({ display_name: normalizePlayerName(name), updated_at: new Date().toISOString() }).eq('id', id)
   if (error?.code === '23505') throw new Error('هذا الاسم مسجّل بالفعل.')
   check(error)
-}
-export async function setPlayerArchived(id: string, archived: boolean) {
-  let query = client().from('players').update({ archived_at: archived ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq('id', id)
-  query = archived ? query.is('archived_at', null) : query.not('archived_at', 'is', null)
-  const { data, error } = await query.select('id').maybeSingle()
-  check(error)
-  if (!data) throw new Error('حالة اللاعب تغيّرت بالفعل. حدّث القائمة وحاول مجددًا.')
 }
 export async function saveSettings(value: ArcadeSettings) {
   const { error } = await client().from('settings').upsert({ key: 'arcade', value, updated_at: new Date().toISOString() })

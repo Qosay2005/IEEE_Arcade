@@ -121,7 +121,6 @@ function GameEditor({ game }: { game: GameRecord }) {
   ]
   return <form className="edit-form" onSubmit={e => { e.preventDefault(); save.mutate(draft) }}>
     <div className="row-actions"><Link className="outline-button" to="/admin/games">كل الألعاب</Link>
-      <Link className="outline-button" to={'/admin/audio?scope=' + encodeURIComponent('game:' + game.id)}>صوت اللعبة</Link>
       {isBuiltin(game.id) ? <Link className="outline-button" to={'/admin/' + game.id}>إدارة المحتوى</Link> :
         template !== 'custom' && <Link className="outline-button" to={'/admin/games/' + game.id + '/content'}>إدارة المحتوى</Link>}</div>
     <div className="row-actions"><button type="button" className="outline-button" onClick={() => setTab('details')}>البيانات</button>

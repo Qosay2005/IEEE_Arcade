@@ -6,7 +6,6 @@ import { useDeadline } from '../shared/useDeadline'
 import { CatalogNotice, useGameCatalog } from '../../data/catalog'
 import { useGameSetup } from '../shared/useGameSetup'
 import { GameSetupNotice } from '../shared/GameSetupNotice'
-import { arcadeAudio } from '../../audio/player'
 import { RoomScene } from './RoomScene'
 import type { RoomObject } from './RoomScene'
 import { PuzzlePanel } from './PuzzlePanel'
@@ -43,7 +42,6 @@ function RoomPlay({ onEnd, catalog, options }: { onEnd: (score: number, stats: E
   function advance(expected: number) {
     if (!canAct() || stageRef.current !== expected) return false
     stageRef.current++
-    arcadeAudio.effect(stageRef.current === 5 ? 'doorUnlocked' : stageRef.current === 1 ? 'clue' : 'puzzleSolved')
     setStage(stageRef.current)
     setPanel('clue')
     return true
@@ -66,11 +64,11 @@ function RoomPlay({ onEnd, catalog, options }: { onEnd: (score: number, stats: E
   function answerNumber(value: string) {
     const normalized = value.trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
     const expected = catalog?.answers[stageRef.current]
-    if ((panel !== 'clock' && panel !== 'drawer') || !(expected ? normalized === expected : solveNumber(stageRef.current, value))) { arcadeAudio.effect('wrong'); return false }
+    if ((panel !== 'clock' && panel !== 'drawer') || !(expected ? normalized === expected : solveNumber(stageRef.current, value))) return false
     return advance(stageRef.current)
   }
   function answerCode(value: string) {
-    if (panel !== 'box' || stageRef.current !== 3 || !(catalog?.answers[3] ? value === catalog.answers[3] : solveCode(value))) { arcadeAudio.effect('incorrectCode'); return false }
+    if (panel !== 'box' || stageRef.current !== 3 || !(catalog?.answers[3] ? value === catalog.answers[3] : solveCode(value))) return false
     return advance(3)
   }
   function collect() {
